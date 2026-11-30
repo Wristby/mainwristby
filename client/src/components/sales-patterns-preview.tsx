@@ -41,7 +41,7 @@ export function SalesPatternsPreview({
                       <div
                         tabIndex={0}
                         data-testid={`sales-month-${month}`}
-                        className="flex min-w-0 cursor-help flex-col items-center gap-1.5 rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-[#315747] focus-visible:ring-offset-2"
+                        className="flex min-w-0 cursor-default flex-col items-center gap-1.5 rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-[#315747] focus-visible:ring-offset-2"
                         aria-label={`${monthLabel}: ${saleLabel}`}
                       >
                         <div className="flex h-9 w-full items-end justify-center border-b border-[#e4eae4]">

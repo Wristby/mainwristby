@@ -146,6 +146,8 @@ describe("Sales Patterns page", () => {
     const januaryBar = nodes(preview).find((node) => node.props["data-testid"] === "sales-month-0");
     expect(januaryBar?.props.tabIndex).toBe(0);
     expect(januaryBar?.props["aria-label"]).toBe("Jan: 1 sale");
+    expect(januaryBar?.props.className).toContain("cursor-default");
+    expect(januaryBar?.props.className).not.toContain("cursor-help");
     expect(nodes(preview).some((node) => node.type === "a" && node.props.href === "/sales-patterns")).toBe(true);
   });
 });
