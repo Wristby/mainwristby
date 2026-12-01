@@ -474,7 +474,7 @@ export default function Dashboard() {
               <CardContent className="flex h-full flex-col p-5 pt-5 sm:p-6 sm:pt-6">
                 <div className="mb-4">
                   <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-slate-500">Create</p>
-                  <CardTitle className="mt-1 text-lg font-semibold text-slate-900">Quick Actions</CardTitle>
+                  <CardTitle className="mt-1 text-lg font-semibold text-slate-900">Quick Action</CardTitle>
                 </div>
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
