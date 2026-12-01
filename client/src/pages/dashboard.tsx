@@ -473,8 +473,8 @@ export default function Dashboard() {
             <Card className="border-emerald-100 bg-emerald-50 shadow-sm">
               <CardContent className="p-4 pt-4 sm:p-5 sm:pt-5">
                 <div className="mb-4">
-                  <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-slate-500">At a glance</p>
-                  <CardTitle className="mt-1 text-lg font-semibold text-slate-900">Make a move</CardTitle>
+                  <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-slate-500">Monthly progress</p>
+                  <CardTitle className="mt-1 text-lg font-semibold text-slate-900">Support your monthly goal</CardTitle>
                 </div>
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
@@ -506,7 +506,7 @@ export default function Dashboard() {
                     </DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
-                <p className="mt-3 text-xs leading-5 text-slate-500">Choose a shortcut to start a new entry.</p>
+                <p className="mt-3 text-xs leading-5 text-slate-500">Add a watch, expense, or client.</p>
               </CardContent>
             </Card>
           )}
