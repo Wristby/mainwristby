@@ -223,14 +223,7 @@ export function DashboardReferenceSearch({
       : `${matches.length} ${matches.length === 1 ? "watch" : "watches"} found${searchMode === "natural" ? " from your AI filters" : ""}.`;
 
   return (
-    <section className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm sm:p-5" aria-labelledby="reference-search-title">
-      <div className="mb-3">
-        <h2 id="reference-search-title" className="text-base font-semibold tracking-tight text-slate-900">
-          Inventory & client search
-        </h2>
-        <p className="mt-1 text-sm text-slate-500">Search watches by keyword or ask AI about inventory. Client search updates as you type.</p>
-      </div>
-
+    <section className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm sm:p-5" aria-label="Inventory and client search">
       <div className="mb-3 flex gap-2" role="group" aria-label="Search category">
         {(["watches", "clients"] as const).map((scope) => (
           <button
@@ -273,7 +266,7 @@ export function DashboardReferenceSearch({
             value={query}
             onChange={(event) => handleQueryChange(event.currentTarget.value)}
             onKeyDown={handleKeyDown}
-            placeholder="Search by brand, reference, client, or describe what you need"
+            placeholder={isClientScope ? "Search saved client details…" : "Search watches by brand, reference, or serial…"}
             className="h-11 w-full rounded-md border border-slate-200 bg-slate-50 pl-10 pr-11 text-base text-slate-900 outline-none transition-[border-color,box-shadow,background-color] placeholder:text-slate-400 focus:border-emerald-600 focus:bg-white focus:ring-2 focus:ring-emerald-600/15 md:text-sm"
           />
           {query.length > 0 && (

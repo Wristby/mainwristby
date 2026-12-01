@@ -62,7 +62,7 @@ export function GlobalSearch() {
           <DialogHeader className="pr-10 text-left">
             <DialogTitle>Search across WRISTBY</DialogTitle>
             <DialogDescription>
-              Find watches and clients, search your personal collection, or ask AI to filter inventory.
+              Search watches, clients, personal collection, and app pages.
             </DialogDescription>
           </DialogHeader>
           {open && (
