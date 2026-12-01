@@ -22,6 +22,7 @@ import {
   Loader2,
   Calendar as CalendarIcon,
   Target,
+  ChevronDown,
   Pencil,
   Check,
   X,
@@ -40,6 +41,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { cn, parsePriceInput } from "@/lib/utils";
 import { QuickEstimate } from "@/components/quick-estimate";
 import { useForm, Controller } from "react-hook-form";
@@ -282,6 +284,8 @@ export default function Dashboard() {
 
   const dashSections = settings.dashboard_sections as Record<string, { order: number; visible: boolean }>;
   const isSectionVisible = (key: string) => dashSections?.[key]?.visible !== false;
+  const showQuickActions = isSectionVisible("quick_actions");
+  const showMonthlyGoal = isSectionVisible("monthly_profit_goal");
   const getOrder = (key: string) => dashSections?.[key]?.order ?? 99;
 
   return (
@@ -382,107 +386,132 @@ export default function Dashboard() {
           </CardContent>
         </Card>
       </div>}
-      {isSectionVisible("quick_actions") && <Card className="bg-white border-slate-200">
-        <CardHeader className="pb-4">
-          <CardTitle className="text-slate-900 text-lg">Quick Actions</CardTitle>
-        </CardHeader>
-        <CardContent className="flex flex-col md:flex-row gap-4">
-          <Button 
-            className="flex-1 h-12 bg-white border-slate-200 text-slate-900 hover-elevate justify-start px-3 text-base font-semibold shadow-sm"
-            variant="outline"
-            onClick={() => setIsAddWatchOpen(true)}
-          >
-            <Plus className="h-4 w-4 mr-3 text-emerald-600" /> Add Watch
-          </Button>
-          <Button 
-            className="flex-1 h-12 bg-white border-slate-200 text-slate-900 hover-elevate justify-start px-3 text-base font-semibold shadow-sm"
-            variant="outline"
-            onClick={() => setIsAddExpenseOpen(true)}
-          >
-            <Receipt className="h-4 w-4 mr-3 text-red-600" /> Add Expense
-          </Button>
-          <Button 
-            className="flex-1 h-12 bg-white border-slate-200 text-slate-900 hover-elevate justify-start px-3 text-base font-semibold shadow-sm"
-            variant="outline"
-            onClick={() => setIsAddClientOpen(true)}
-          >
-            <UserPlus className="h-4 w-4 mr-3 text-blue-600" /> Add Client
-          </Button>
-        </CardContent>
-      </Card>}
-      {isSectionVisible("monthly_profit_goal") && <Card className="bg-white border-slate-200 shadow-sm">
-        <CardContent className="py-4">
-          <div className="flex items-center justify-between mb-3">
-            <div className="flex items-center gap-2">
-              <div className="p-1.5 bg-emerald-50 rounded-md">
-                <Target className="h-4 w-4 text-emerald-600" />
-              </div>
-              <span className="font-semibold text-slate-900">Monthly Goal</span>
-              <span className="text-sm text-slate-500">({format(new Date(), "MMMM yyyy")})</span>
-            </div>
-            <div className="flex items-center gap-2">
-              {isEditingGoal ? (
-                <div className="flex items-center gap-1">
-                  <span className="text-slate-500">€</span>
-                  <Input
-                    type="text"
-                    inputMode="numeric"
-                    pattern="[0-9]*"
-                    value={goalInputValue}
-                    onChange={(e) => setGoalInputValue(e.target.value.replace(/[^0-9]/g, ""))}
-                    className="w-24 h-8 bg-white border-slate-200 text-right"
-                    autoFocus
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") handleGoalSave();
-                      if (e.key === "Escape") handleGoalCancel();
-                    }}
-                  />
-                  <Button size="icon" variant="ghost" onClick={handleGoalSave} className="h-8 w-8">
-                    <Check className="h-4 w-4 text-emerald-600" />
-                  </Button>
-                  <Button size="icon" variant="ghost" onClick={handleGoalCancel} className="h-8 w-8">
-                    <X className="h-4 w-4 text-slate-400" />
-                  </Button>
-                </div>
-              ) : (
-                <div className="flex items-center gap-2">
-                  <div className="text-right">
-                    <span className="text-lg font-bold text-slate-900 tabular-nums">
-                      {formatCurrency(currentMonthProfit)} / {formatCurrency(monthlyGoal)}
-                    </span>
-                    <p className="text-xs font-medium text-slate-500">
-                      {monthSoldCount} {monthSoldCount === 1 ? "watch" : "watches"} sold
-                    </p>
+      {(showQuickActions || showMonthlyGoal) && (
+        <div className={cn(
+          "grid grid-cols-1 items-start gap-4",
+          showQuickActions && showMonthlyGoal && "md:grid-cols-[1.35fr_0.65fr]",
+        )}>
+          {showMonthlyGoal && (
+            <Card className="bg-white border-slate-200 shadow-sm">
+              <CardContent className="p-5 pt-5 sm:p-6 sm:pt-6">
+                <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex min-w-0 items-center gap-3">
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-50">
+                      <Target className="h-4 w-4 text-emerald-600" />
+                    </div>
+                    <div className="min-w-0">
+                      <CardTitle className="text-base font-semibold text-slate-900">Monthly Goal</CardTitle>
+                      <p className="text-sm text-slate-500">{format(new Date(), "MMMM yyyy")}</p>
+                    </div>
                   </div>
-                  <Button size="icon" variant="ghost" onClick={handleGoalEdit} className="h-8 w-8">
-                    <Pencil className="h-3.5 w-3.5 text-slate-400" />
-                  </Button>
+                  <div className="flex items-center gap-1">
+                    {isEditingGoal ? (
+                      <>
+                        <span className="text-sm text-slate-500">€</span>
+                        <Input
+                          type="text"
+                          inputMode="numeric"
+                          pattern="[0-9]*"
+                          value={goalInputValue}
+                          onChange={(e) => setGoalInputValue(e.target.value.replace(/[^0-9]/g, ""))}
+                          className="h-9 w-24 bg-white border-slate-200 text-right"
+                          autoFocus
+                          aria-label="Monthly profit goal in euros"
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") handleGoalSave();
+                            if (e.key === "Escape") handleGoalCancel();
+                          }}
+                        />
+                        <Button size="icon" variant="ghost" onClick={handleGoalSave} className="h-9 w-9" aria-label="Save goal">
+                          <Check className="h-4 w-4 text-emerald-600" />
+                        </Button>
+                        <Button size="icon" variant="ghost" onClick={handleGoalCancel} className="h-9 w-9" aria-label="Cancel goal edit">
+                          <X className="h-4 w-4 text-slate-400" />
+                        </Button>
+                      </>
+                    ) : (
+                      <>
+                        <div className="text-right">
+                          <p className="whitespace-nowrap text-lg font-bold tabular-nums text-slate-900">
+                            {formatCurrency(currentMonthProfit)} <span className="font-normal text-slate-400">/</span> {formatCurrency(monthlyGoal)}
+                          </p>
+                          <p className="text-xs font-medium text-slate-500">
+                            {monthSoldCount} {monthSoldCount === 1 ? "watch" : "watches"} sold
+                          </p>
+                        </div>
+                        <Button size="icon" variant="ghost" onClick={handleGoalEdit} className="h-9 w-9" aria-label="Edit monthly goal">
+                          <Pencil className="h-3.5 w-3.5 text-slate-400" />
+                        </Button>
+                      </>
+                    )}
+                  </div>
                 </div>
-              )}
-            </div>
-          </div>
-          <div className="relative pt-4">
-            <MonthlyGoalProgress value={goalProgress} />
-            <div 
-              className="absolute top-0 transform -translate-x-1/2 flex flex-col items-center"
-              style={{ left: `${Math.max(5, Math.min(95, goalProgress))}%` }}
-            >
-              <div className="bg-slate-900 text-white text-[10px] font-bold px-1.5 py-0.5 rounded shadow-sm mb-1 whitespace-nowrap">
-                {formatCurrency(currentMonthProfit)}
-              </div>
-              <div className="w-0.5 h-4 bg-slate-900/20" />
-            </div>
-            <div className="flex justify-between text-xs text-slate-400 mt-[14px] mb-[14px] pt-[0px] pb-[0px]">
-              <span>{goalProgress.toFixed(0)}% of goal</span>
-              {currentMonthProfit >= monthlyGoal ? (
-                <span className="text-emerald-600 font-medium">Fuck Yeah!</span>
-              ) : (
-                <span>{formatCurrency(monthlyGoal - currentMonthProfit)} to go</span>
-              )}
-            </div>
-          </div>
-        </CardContent>
-      </Card>}
+                <div className="relative pt-5">
+                  <MonthlyGoalProgress value={goalProgress} />
+                  <div
+                    className="absolute top-0 flex -translate-x-1/2 flex-col items-center"
+                    style={{ left: `${Math.max(5, Math.min(95, goalProgress))}%` }}
+                  >
+                    <div className="mb-1 whitespace-nowrap rounded-md bg-slate-900 px-1.5 py-0.5 text-[10px] font-bold text-white shadow-sm">
+                      {formatCurrency(currentMonthProfit)}
+                    </div>
+                    <div className="h-5 w-0.5 bg-slate-900/20" />
+                  </div>
+                  <div className="mt-3 flex justify-between gap-3 text-xs font-medium text-slate-500">
+                    <span>{goalProgress.toFixed(0)}% of goal</span>
+                    {currentMonthProfit >= monthlyGoal ? (
+                      <span className="font-medium text-emerald-600">Fuck Yeah!</span>
+                    ) : (
+                      <span>{formatCurrency(monthlyGoal - currentMonthProfit)} to go</span>
+                    )}
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          )}
+          {showQuickActions && (
+            <Card className="border-emerald-100 bg-emerald-50 shadow-sm">
+              <CardContent className="p-4 pt-4 sm:p-5 sm:pt-5">
+                <div className="mb-4">
+                  <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-slate-500">At a glance</p>
+                  <CardTitle className="mt-1 text-lg font-semibold text-slate-900">Make a move</CardTitle>
+                </div>
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button
+                      type="button"
+                      className="h-12 w-full justify-between rounded-xl bg-primary px-4 text-left text-sm font-semibold text-primary-foreground shadow-sm hover:bg-primary/90"
+                    >
+                      <span className="flex items-center gap-2.5">
+                        <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-white/10">
+                          <Plus className="h-4 w-4" />
+                        </span>
+                        Quick Actions
+                      </span>
+                      <ChevronDown className="h-4 w-4 opacity-80" />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" className="w-64 rounded-xl p-1.5">
+                    <DropdownMenuItem className="min-h-11 cursor-pointer gap-3 rounded-lg px-3 text-sm font-semibold" onSelect={() => setIsAddWatchOpen(true)}>
+                      <Plus className="h-4 w-4 text-emerald-600" />
+                      Add Watch
+                    </DropdownMenuItem>
+                    <DropdownMenuItem className="min-h-11 cursor-pointer gap-3 rounded-lg px-3 text-sm font-semibold" onSelect={() => setIsAddExpenseOpen(true)}>
+                      <Receipt className="h-4 w-4 text-red-600" />
+                      Add Expense
+                    </DropdownMenuItem>
+                    <DropdownMenuItem className="min-h-11 cursor-pointer gap-3 rounded-lg px-3 text-sm font-semibold" onSelect={() => setIsAddClientOpen(true)}>
+                      <UserPlus className="h-4 w-4 text-blue-600" />
+                      Add Client
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+                <p className="mt-3 text-xs leading-5 text-slate-500">Choose a shortcut to start a new entry.</p>
+              </CardContent>
+            </Card>
+          )}
+        </div>
+      )}
       {(salesLoading || salesError || saleAvailability.totalSaleCount > 0) && <SaleAvailabilityCard
         summary={saleAvailability}
         isLoading={salesLoading}
