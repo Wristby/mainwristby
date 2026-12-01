@@ -24,6 +24,7 @@ import { useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
 import { installTouchScrollGuard } from "@/lib/touch-scroll-guard";
 import "@/styles/modern.css";
+import { GlobalSearch } from "@/components/global-search";
 
 const NAV_ITEMS = [
   { icon: LayoutDashboard, label: "Dashboard", href: "/" },
@@ -133,12 +134,15 @@ export function Layout({ children }: { children: React.ReactNode }) {
       </aside>
 
       <div className="wm-main-column">
-        <header className="wm-mobile-header">
-          <MobileNav />
-          <Link href="/" className="wm-mobile-brand">
-            <img src={logoPng} alt="" aria-hidden="true" />
-            <span>WRISTBY</span>
-          </Link>
+        <header className="wm-app-header">
+          <div className="wm-header-brand">
+            <MobileNav />
+            <Link href="/" className="wm-mobile-brand">
+              <img src={logoPng} alt="" aria-hidden="true" />
+              <span>WRISTBY</span>
+            </Link>
+          </div>
+          <GlobalSearch />
         </header>
         
         <main className="wm-main-scroll">

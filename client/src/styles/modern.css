@@ -54,7 +54,24 @@
 .wristby-modern .wm-logout { justify-content: flex-start; width: 100%; min-height: 44px; gap: 12px; color: #bdcbc2; }
 .wristby-modern .wm-logout svg { width: 18px; height: 18px; }
 .wristby-modern .wm-logout:hover { color: #f1d6d1; background: #244a3f; }
-.wristby-modern .wm-mobile-header { display: flex; align-items: center; gap: 12px; min-height: 62px; padding: 0 16px; color: #f2f4eb; background: #183d33; border-bottom: 1px solid #294f43; }
+.wristby-modern .wm-app-header { position: relative; z-index: 30; display: flex; align-items: center; justify-content: flex-end; min-height: 68px; padding: 0 28px; background: #fff; border-bottom: 1px solid #e4eae4; }
+.wristby-modern .wm-header-brand { display: none; }
+.wristby-modern .wm-global-search { position: relative; display: flex; align-items: center; width: min(100%, 560px); min-width: 0; }
+.wristby-modern .wm-global-search > input { width: 100%; height: 42px; padding: 0 42px; border: 1px solid #dce5de; border-radius: 10px; color: #183d33; background: #f8faf7; font: 500 14px/1.2 "DM Sans", sans-serif; outline: none; }
+.wristby-modern .wm-global-search > input::placeholder { color: #7a8b80; }
+.wristby-modern .wm-global-search > input:focus { border-color: #8ea998; background: #fff; box-shadow: 0 0 0 3px rgba(92, 133, 106, .12); }
+.wristby-modern .wm-global-search-icon { position: absolute; left: 14px; z-index: 1; width: 17px; height: 17px; color: #74877a; pointer-events: none; }
+.wristby-modern .wm-global-search-clear { position: absolute; right: 8px; display: grid; width: 30px; height: 30px; place-items: center; border: 0; border-radius: 7px; color: #728379; background: transparent; cursor: pointer; }
+.wristby-modern .wm-global-search-clear:hover { color: #183d33; background: #e9efea; }
+.wristby-modern .wm-global-search-clear svg { width: 16px; height: 16px; }
+.wristby-modern .wm-global-search-results { position: absolute; top: calc(100% + 8px); right: 0; left: 0; overflow: auto; max-height: min(70vh, 440px); padding: 6px; border: 1px solid #dce5de; border-radius: 12px; background: #fff; box-shadow: 0 16px 40px rgba(24, 50, 40, .17); }
+.wristby-modern .wm-global-search-result { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-width: 0; padding: 10px 11px; border-radius: 8px; color: #20372f; text-decoration: none; }
+.wristby-modern .wm-global-search-result[aria-selected="true"], .wristby-modern .wm-global-search-result:hover { background: #edf3ed; }
+.wristby-modern .wm-global-search-result-copy { display: grid; min-width: 0; gap: 3px; }
+.wristby-modern .wm-global-search-result-copy strong { overflow: hidden; font-size: 13px; font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
+.wristby-modern .wm-global-search-result-copy small { overflow: hidden; color: #718077; font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+.wristby-modern .wm-global-search-category { flex: none; color: #718077; font-size: 10px; }
+.wristby-modern .wm-global-search-empty { margin: 0; padding: 17px 12px; color: #718077; font-size: 13px; text-align: center; }
 .wristby-modern .wm-menu-button { min-width: 44px; min-height: 44px; color: #f2f4eb; }
 .wristby-modern .wm-mobile-brand { display: flex; align-items: center; gap: 10px; color: #f2f4eb; font-weight: 700; letter-spacing: .13em; text-decoration: none; }
 .wristby-modern .wm-mobile-brand img { width: 30px; height: 30px; border-radius: 7px; background: #f0f2e9; object-fit: contain; }
@@ -62,7 +79,7 @@
 .wristby-modern-drawer .wm-sidebar { width: 100%; min-height: 100%; border: 0; }
 @media (min-width: 1024px) {
   .wristby-modern .wm-desktop-rail { display: block; }
-  .wristby-modern .wm-mobile-header { display: none; }
+  .wristby-modern .wm-app-header { min-height: 70px; }
 }
 .wristby-modern button,
 .wristby-modern a,
@@ -122,7 +139,18 @@
   .wristby-modern .wm-dashboard .lg\:grid-cols-4 > * .h-10 { height: auto; min-height: 56px; }
   .wristby-modern .wm-dashboard .lg\:grid-cols-4 > * .text-sm { min-height: 56px; display: block; }
 }
+@media (max-width: 1023px) {
+  .wristby-modern .wm-app-header { justify-content: flex-start; min-height: 62px; gap: 10px; padding: 0 12px; background: #183d33; border-bottom-color: #294f43; }
+  .wristby-modern .wm-header-brand { display: flex; flex: none; align-items: center; gap: 7px; }
+  .wristby-modern .wm-menu-button { min-width: 40px; min-height: 40px; }
+  .wristby-modern .wm-global-search { flex: 1; width: auto; }
+  .wristby-modern .wm-global-search > input { height: 40px; padding-inline: 37px; font-size: 12px; }
+  .wristby-modern .wm-global-search-icon { left: 12px; width: 15px; height: 15px; }
+  .wristby-modern .wm-global-search-results { right: -2px; left: -50px; }
+}
 @media (max-width: 767px) {
+  .wristby-modern .wm-mobile-brand { gap: 0; }
+  .wristby-modern .wm-mobile-brand span { display: none; }
   .wristby-modern .wm-page-content { padding: 20px 16px 36px; }
   /* Dashboard composition only: don't turn other pages' mobile forms into two columns. */
   .wristby-modern .wm-dashboard .md\:grid-cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
