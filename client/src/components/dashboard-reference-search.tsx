@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { Link, useLocation } from "wouter";
 import { LoaderCircle, Sparkles } from "lucide-react";
 import type { Client, InventoryItem } from "@shared/schema";
@@ -17,7 +17,15 @@ import {
   type NaturalSearchEntity,
 } from "@shared/natural-inventory-search";
 
-export function DashboardReferenceSearch({ watches, unavailable = false }: { watches: InventoryItem[]; unavailable?: boolean }) {
+export function DashboardReferenceSearch({
+  watches,
+  unavailable = false,
+  onQueryChange,
+}: {
+  watches: InventoryItem[];
+  unavailable?: boolean;
+  onQueryChange?: (query: string) => void;
+}) {
   const [query, setQuery] = useState("");
   const [searchScope, setSearchScope] = useState<NaturalSearchEntity>("watches");
   const [searchMode, setSearchMode] = useState<"keyword" | "natural">("keyword");
@@ -34,6 +42,9 @@ export function DashboardReferenceSearch({ watches, unavailable = false }: { wat
   const [, setLocation] = useLocation();
   const isClientScope = searchScope === "clients";
   const { data: clients = [], isLoading: clientsLoading, isError: clientsUnavailable } = useClients({ enabled: isClientScope });
+  useEffect(() => {
+    inputRef.current?.focus();
+  }, []);
   const matches = useMemo(
     () => isClientScope
       ? []
@@ -112,6 +123,7 @@ export function DashboardReferenceSearch({ watches, unavailable = false }: { wat
 
   const handleQueryChange = (value: string) => {
     setQuery(value);
+    onQueryChange?.(value);
     setSearchMode("keyword");
     setNaturalEntity("watches");
     setNaturalFilters(null);
@@ -261,6 +273,7 @@ export function DashboardReferenceSearch({ watches, unavailable = false }: { wat
             value={query}
             onChange={(event) => handleQueryChange(event.currentTarget.value)}
             onKeyDown={handleKeyDown}
+            placeholder="Search by brand, reference, client, or describe what you need"
             className="h-11 w-full rounded-md border border-slate-200 bg-slate-50 pl-10 pr-11 text-base text-slate-900 outline-none transition-[border-color,box-shadow,background-color] placeholder:text-slate-400 focus:border-emerald-600 focus:bg-white focus:ring-2 focus:ring-emerald-600/15 md:text-sm"
           />
           {query.length > 0 && (

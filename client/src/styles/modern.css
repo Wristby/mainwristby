@@ -57,21 +57,13 @@
 .wristby-modern .wm-app-header { position: relative; z-index: 30; display: flex; align-items: center; justify-content: flex-end; min-height: 68px; padding: 0 28px; background: #fff; border-bottom: 1px solid #e4eae4; }
 .wristby-modern .wm-header-brand { display: none; }
 .wristby-modern .wm-global-search { position: relative; display: flex; align-items: center; width: min(100%, 560px); min-width: 0; }
-.wristby-modern .wm-global-search > input { width: 100%; height: 42px; padding: 0 42px; border: 1px solid #dce5de; border-radius: 10px; color: #183d33; background: #f8faf7; font: 500 14px/1.2 "DM Sans", sans-serif; outline: none; }
-.wristby-modern .wm-global-search > input::placeholder { color: #7a8b80; }
-.wristby-modern .wm-global-search > input:focus { border-color: #8ea998; background: #fff; box-shadow: 0 0 0 3px rgba(92, 133, 106, .12); }
+.wristby-modern .wm-global-search-trigger { position: relative; display: flex; align-items: center; width: 100%; height: 42px; padding: 0 12px 0 42px; border: 1px solid #dce5de; border-radius: 10px; color: #74877a; background: #f8faf7; font: 500 14px/1.2 "DM Sans", sans-serif; text-align: left; cursor: pointer; }
+.wristby-modern .wm-global-search-trigger:hover, .wristby-modern .wm-global-search-trigger[aria-expanded="true"] { border-color: #8ea998; color: #183d33; background: #fff; }
+.wristby-modern .wm-global-search-trigger > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wristby-modern .wm-global-search-trigger kbd { flex: none; margin-left: auto; padding: 3px 6px; border: 1px solid #dce5de; border-radius: 5px; color: #7a8b80; background: #fff; font: 11px/1 "DM Sans", sans-serif; }
 .wristby-modern .wm-global-search-icon { position: absolute; left: 14px; z-index: 1; width: 17px; height: 17px; color: #74877a; pointer-events: none; }
-.wristby-modern .wm-global-search-clear { position: absolute; right: 8px; display: grid; width: 30px; height: 30px; place-items: center; border: 0; border-radius: 7px; color: #728379; background: transparent; cursor: pointer; }
-.wristby-modern .wm-global-search-clear:hover { color: #183d33; background: #e9efea; }
-.wristby-modern .wm-global-search-clear svg { width: 16px; height: 16px; }
-.wristby-modern .wm-global-search-results { position: absolute; top: calc(100% + 8px); right: 0; left: 0; overflow: auto; max-height: min(70vh, 440px); padding: 6px; border: 1px solid #dce5de; border-radius: 12px; background: #fff; box-shadow: 0 16px 40px rgba(24, 50, 40, .17); }
-.wristby-modern .wm-global-search-result { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-width: 0; padding: 10px 11px; border-radius: 8px; color: #20372f; text-decoration: none; }
-.wristby-modern .wm-global-search-result[aria-selected="true"], .wristby-modern .wm-global-search-result:hover { background: #edf3ed; }
-.wristby-modern .wm-global-search-result-copy { display: grid; min-width: 0; gap: 3px; }
-.wristby-modern .wm-global-search-result-copy strong { overflow: hidden; font-size: 13px; font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
-.wristby-modern .wm-global-search-result-copy small { overflow: hidden; color: #718077; font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
-.wristby-modern .wm-global-search-category { flex: none; color: #718077; font-size: 10px; }
-.wristby-modern .wm-global-search-empty { margin: 0; padding: 17px 12px; color: #718077; font-size: 13px; text-align: center; }
+.wristby-modern .wm-global-search-dialog { gap: 16px; }
+.wristby-modern .wm-global-search-dialog > section { box-shadow: none; }
 .wristby-modern .wm-menu-button { min-width: 44px; min-height: 44px; color: #f2f4eb; }
 .wristby-modern .wm-mobile-brand { display: flex; align-items: center; gap: 10px; color: #f2f4eb; font-weight: 700; letter-spacing: .13em; text-decoration: none; }
 .wristby-modern .wm-mobile-brand img { width: 30px; height: 30px; border-radius: 7px; background: #f0f2e9; object-fit: contain; }
@@ -144,9 +136,9 @@
   .wristby-modern .wm-header-brand { display: flex; flex: none; align-items: center; gap: 7px; }
   .wristby-modern .wm-menu-button { min-width: 40px; min-height: 40px; }
   .wristby-modern .wm-global-search { flex: 1; width: auto; }
-  .wristby-modern .wm-global-search > input { height: 40px; padding-inline: 37px; font-size: 12px; }
+  .wristby-modern .wm-global-search-trigger { height: 40px; padding-inline: 37px 8px; font-size: 12px; }
   .wristby-modern .wm-global-search-icon { left: 12px; width: 15px; height: 15px; }
-  .wristby-modern .wm-global-search-results { right: -2px; left: -50px; }
+  .wristby-modern .wm-global-search-trigger kbd { display: none; }
 }
 @media (max-width: 767px) {
   .wristby-modern .wm-mobile-brand { gap: 0; }

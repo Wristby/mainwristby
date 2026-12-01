@@ -23,7 +23,7 @@ describe("dashboard search shell", () => {
     expect(html).not.toContain("Search watches by keyword, or choose Clients to search client records.");
     expect(html).toContain("role=\"search\"");
     expect(html).toContain("aria-live=\"polite\"");
-    expect(html).not.toContain("placeholder=");
+    expect(html).toContain("placeholder=\"Search by brand, reference, client, or describe what you need\"");
     expect(html).not.toContain("href=\"/inventory/1\"");
   });
   it("does not claim no matches when inventory could not be loaded", () => {

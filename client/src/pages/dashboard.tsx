@@ -9,7 +9,6 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { MonthlyGoalProgress } from "@/components/monthly-goal-progress";
-import { DashboardReferenceSearch } from "@/components/dashboard-reference-search";
 import { 
   DollarSign, 
   TrendingUp, 
@@ -267,8 +266,6 @@ export default function Dashboard() {
   const handleGoalCancel = () => {
     setIsEditingGoal(false);
   };
-  const watchesAtPolisher = statusCounts.inService;
-
   if (isLoading) {
     return (
       <div className="space-y-6">
@@ -368,13 +365,18 @@ export default function Dashboard() {
           <CardContent className="pt-5 pb-5">
             <div className="flex items-start justify-between">
               <div>
-                <p className="text-sm font-medium text-emerald-50/90">Watches at Service</p>
+                <div className="h-10">
+                  <p className="text-sm font-medium text-emerald-50/90">
+                    Average Profit per Watch{" "}
+                    <span className="text-xs text-emerald-50/75">({kpiView === "month" ? "This Month" : "YTD"})</span>
+                  </p>
+                </div>
                 <p className="text-3xl font-bold text-white mt-1 tabular-nums">
-                  {watchesAtPolisher}
+                  {formatCurrency(displayedSoldCount > 0 ? displayedProfit / displayedSoldCount : 0)}
                 </p>
               </div>
               <div className="p-2 bg-white/20 rounded-full">
-                <Watch className="h-5 w-5 text-white" />
+                <DollarSign className="h-5 w-5 text-white" />
               </div>
             </div>
           </CardContent>
@@ -481,15 +483,14 @@ export default function Dashboard() {
           </div>
         </CardContent>
       </Card>}
-      <SaleAvailabilityCard
+      {(salesLoading || salesError || saleAvailability.totalSaleCount > 0) && <SaleAvailabilityCard
         summary={saleAvailability}
         isLoading={salesLoading}
         isError={salesError}
         formatCurrency={formatCurrency}
         compact
         headerLink={{ href: "/financials", label: "View more" }}
-      />
-      {isSectionVisible("quick_actions") && <DashboardReferenceSearch watches={inventory || []} unavailable={inventoryError && !inventory} />}
+      />}
       <div className="grid grid-cols-1 lg:grid-cols-[1fr_320px] gap-6 items-start">
         {/* Left column: stacked sections */}
         <div className="flex flex-col gap-6">
@@ -532,10 +533,10 @@ export default function Dashboard() {
               </CardContent>
             </Card>
           )}
-          {isSectionVisible("recently_sold") && (
+          {isSectionVisible("recently_sold") && soldInventory.length > 0 && (
             <RecentlySold watches={soldInventory} now={today} calcProfit={calcProfit} formatCurrency={formatCurrency} />
           )}
-          {isSectionVisible("aging_listed_inventory") && (
+          {isSectionVisible("aging_listed_inventory") && agingListedInventory.length > 0 && (
             <Card className="bg-white border-slate-200">
               <CardHeader className="flex flex-row items-center justify-between gap-4 pb-4">
                 <div className="flex items-center gap-3">
@@ -549,10 +550,7 @@ export default function Dashboard() {
                 </Badge>
               </CardHeader>
               <CardContent className="space-y-2">
-                {agingListedInventory.length === 0 ? (
-                  <div className="text-center py-8 text-slate-400">No aging listed inventory.</div>
-                ) : (
-                  agingListedInventory.slice(0, 5).map((item) => (
+                {agingListedInventory.slice(0, 5).map((item) => (
                     <Link key={item.id} href={`/inventory/${item.id}`}>
                       <div className="flex items-center justify-between p-3 bg-slate-50 hover:bg-slate-100 rounded-lg border border-slate-200 cursor-pointer transition-colors">
                         <div className="flex items-center gap-3">
@@ -567,11 +565,14 @@ export default function Dashboard() {
                         </div>
                       </div>
                     </Link>
-                  ))
-                )}
+                ))}
               </CardContent>
             </Card>
           )}
+        </div>
+        {/* Right column: pricing tools */}
+        <div className="flex flex-col gap-6">
+          {isSectionVisible("quick_estimate") && <QuickEstimate />}
           <Card className="bg-white border-slate-200">
             <CardHeader className="pb-4">
               <CardTitle className="text-lg font-bold flex items-center gap-2 text-slate-900">
@@ -620,15 +621,9 @@ export default function Dashboard() {
               </div>
             </CardContent>
           </Card>
-        </div>
-        {/* Right column: Quick Estimate */}
-        {isSectionVisible("quick_estimate") && (
-          <div className="lg:sticky lg:top-6">
-            <QuickEstimate />
           </div>
-        )}
       </div>
-      {isSectionVisible("recent_additions") && (
+      {isSectionVisible("recent_additions") && recentAdditions.length > 0 && (
         <div className="space-y-4">
           <h2 className="text-lg font-semibold text-slate-900">Recent Additions</h2>
           <div className="flex gap-4 overflow-x-auto pb-2">
