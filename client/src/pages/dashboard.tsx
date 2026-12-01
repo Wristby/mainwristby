@@ -388,11 +388,11 @@ export default function Dashboard() {
       </div>}
       {(showQuickActions || showMonthlyGoal) && (
         <div className={cn(
-          "grid grid-cols-1 items-start gap-4",
+          "grid grid-cols-1 items-stretch gap-4",
           showQuickActions && showMonthlyGoal && "md:grid-cols-[1.35fr_0.65fr]",
         )}>
           {showMonthlyGoal && (
-            <Card className="bg-white border-slate-200 shadow-sm">
+            <Card className="h-full bg-white border-slate-200 shadow-sm">
               <CardContent className="p-5 pt-5 sm:p-6 sm:pt-6">
                 <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
                   <div className="flex min-w-0 items-center gap-3">
@@ -470,11 +470,11 @@ export default function Dashboard() {
             </Card>
           )}
           {showQuickActions && (
-            <Card className="border-emerald-100 bg-emerald-50 shadow-sm">
-              <CardContent className="p-4 pt-4 sm:p-5 sm:pt-5">
+            <Card className="h-full border-emerald-100 bg-emerald-50 shadow-sm">
+              <CardContent className="flex h-full flex-col p-5 pt-5 sm:p-6 sm:pt-6">
                 <div className="mb-4">
-                  <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-slate-500">Monthly progress</p>
-                  <CardTitle className="mt-1 text-lg font-semibold text-slate-900">Support your monthly goal</CardTitle>
+                  <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-slate-500">Create</p>
+                  <CardTitle className="mt-1 text-lg font-semibold text-slate-900">Quick Actions</CardTitle>
                 </div>
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
@@ -486,7 +486,7 @@ export default function Dashboard() {
                         <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-white/10">
                           <Plus className="h-4 w-4" />
                         </span>
-                        Quick Actions
+                        Choose an action
                       </span>
                       <ChevronDown className="h-4 w-4 opacity-80" />
                     </Button>
@@ -506,7 +506,7 @@ export default function Dashboard() {
                     </DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
-                <p className="mt-3 text-xs leading-5 text-slate-500">Add a watch, expense, or client.</p>
+                <p className="mt-auto pt-3 text-xs leading-5 text-slate-500">Add a watch, expense, or client.</p>
               </CardContent>
             </Card>
           )}
