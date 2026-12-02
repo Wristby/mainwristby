@@ -16,6 +16,7 @@ import {
   Watch,
   ShieldCheck,
   RotateCcw,
+  Clock,
 } from "lucide-react";
 import logoPng from "@assets/WRISTBY-login-logo_1770424094780.png";
 import { Button } from "@/components/ui/button";
@@ -25,6 +26,7 @@ import { cn } from "@/lib/utils";
 import { installTouchScrollGuard } from "@/lib/touch-scroll-guard";
 import "@/styles/modern.css";
 import { GlobalSearch } from "@/components/global-search";
+import { Chrono24ListingAgeAlerts } from "@/components/chrono24-listing-age-alerts";
 
 const NAV_ITEMS = [
   { icon: LayoutDashboard, label: "Dashboard", href: "/" },
@@ -39,6 +41,7 @@ const NAV_ITEMS = [
   { icon: RotateCcw, label: "Returns", href: "/returns" },
   { icon: CalendarDays, label: "Sales Patterns", href: "/sales-patterns" },
   { icon: Orbit, label: "Watch Universe", href: "/watch-universe" },
+  { icon: Clock, label: "Chrono24 Listings", href: "/chrono24-listings" },
   { icon: Settings, label: "Admin", href: "/admin" },
 ];
 
@@ -128,6 +131,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="wristby-modern">
+    <Chrono24ListingAgeAlerts />
     <div className="wm-shell">
       <aside className="wm-desktop-rail">
         <Sidebar />

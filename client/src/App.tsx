@@ -20,6 +20,7 @@ const Admin = lazy(() => import("@/pages/admin"));
 const Payments = lazy(() => import("@/pages/payments"));
 const WatchUniverse = lazy(() => import("@/pages/watch-universe"));
 const SalesPatterns = lazy(() => import("@/pages/sales-patterns"));
+const Chrono24Listings = lazy(() => import("@/pages/chrono24-listings"));
 const DealersNotebook = lazy(() => import("@/pages/dealers-notebook"));
 const PersonalCollection = lazy(() => import("@/pages/personal-collection"));
 const PersonalCollectionDetail = lazy(() =>
@@ -140,6 +141,9 @@ function Router() {
       </Route>
       <Route path="/watch-universe">
         <ProtectedRoute component={WatchUniverse} />
+      </Route>
+      <Route path="/chrono24-listings">
+        <ProtectedRoute component={Chrono24Listings} />
       </Route>
       <Route path="/admin">
         <ProtectedRoute component={Admin} />

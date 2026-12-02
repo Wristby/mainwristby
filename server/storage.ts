@@ -4,7 +4,7 @@ import { getSoldDate, normalizeSoldDateFields } from "@shared/sold-date";
 import { getSaleAmount } from "@shared/reporting";
 import {
   clients, inventory, expenses, inventoryPriceHistory, inventorySales, inventoryReturns,
-  inventoryTimingReadings, inventoryTimingSettingsTable,
+  inventoryTimingReadings, inventoryTimingSettingsTable, chrono24Listings,
   personalCollectionWatches, personalCollectionValuations, settings, retentionAudit, transactionParties, dealerNotebookEntries,
   type Client, type InsertClient, type UpdateClientRequest,
   type InventoryItem, type InsertInventory, type UpdateInventoryRequest, type InventoryPriceHistory,
@@ -12,7 +12,7 @@ import {
   type Expense, type InsertExpense, type DealerNotebookEntry,
   type PersonalCollectionWatch, type InsertPersonalCollectionWatch,
   type PersonalCollectionValuation, type InsertPersonalCollectionValuation,
-  type DashboardStats, type Setting
+  type DashboardStats, type Setting, type Chrono24Listing, type InsertChrono24Listing
 } from "@shared/schema";
 import { eq, desc, sql, and, isNull, isNotNull, inArray, or, ne } from "drizzle-orm";
 import { matchingBuyerContact, sameBuyerContact, type SaleBuyerInput } from "@shared/sale-buyer";
@@ -20,6 +20,7 @@ import { getMatchingSerialFields, normalizeWatchSerial } from "@shared/serial-ma
 import { shouldRecordListedPrice } from "@shared/price-history";
 import { RetentionError } from "./retention";
 import { retentionKey } from "@shared/retention";
+import { isChrono24ListingAlertDue } from "@shared/chrono24-listings";
 import { DEFAULT_WARRANTY_MONTHS, normalizeWarrantyMonths } from "@shared/warranty";
 import {
   applyCurrentDeliveryToLatestSaleCycles,
@@ -172,6 +173,14 @@ export interface IStorage {
     report: NotebookReport,
     actions: NotebookAction[],
   ): Promise<DealerNotebookEntry>;
+
+  // Independent Chrono24 negotiation reference listings
+  getChrono24Listings(): Promise<Chrono24Listing[]>;
+  getChrono24Listing(id: number): Promise<Chrono24Listing | undefined>;
+  createChrono24Listing(listing: InsertChrono24Listing): Promise<Chrono24Listing>;
+  updateChrono24Listing(id: number, updates: Partial<InsertChrono24Listing>): Promise<Chrono24Listing | undefined>;
+  deleteChrono24Listing(id: number): Promise<boolean>;
+  claimDueChrono24ListingAlerts(now?: Date): Promise<Chrono24Listing[]>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -303,6 +312,58 @@ export class DatabaseStorage implements IStorage {
       })
       .returning();
     return entry;
+  }
+
+  async getChrono24Listings(): Promise<Chrono24Listing[]> {
+    return db.select().from(chrono24Listings).orderBy(desc(chrono24Listings.addedAt), desc(chrono24Listings.id));
+  }
+
+  async getChrono24Listing(id: number): Promise<Chrono24Listing | undefined> {
+    const [listing] = await db.select().from(chrono24Listings).where(eq(chrono24Listings.id, id));
+    return listing;
+  }
+
+  async createChrono24Listing(listing: InsertChrono24Listing): Promise<Chrono24Listing> {
+    const [created] = await db.insert(chrono24Listings).values(listing).returning();
+    return created;
+  }
+
+  async updateChrono24Listing(
+    id: number,
+    updates: Partial<InsertChrono24Listing>,
+  ): Promise<Chrono24Listing | undefined> {
+    const [updated] = await db.update(chrono24Listings)
+      .set({ ...updates, updatedAt: new Date() })
+      .where(eq(chrono24Listings.id, id))
+      .returning();
+    return updated;
+  }
+
+  async deleteChrono24Listing(id: number): Promise<boolean> {
+    const deleted = await db.delete(chrono24Listings)
+      .where(eq(chrono24Listings.id, id))
+      .returning({ id: chrono24Listings.id });
+    return deleted.length > 0;
+  }
+
+  async claimDueChrono24ListingAlerts(now = new Date()): Promise<Chrono24Listing[]> {
+    const unalerted = await db.select().from(chrono24Listings)
+      .where(isNull(chrono24Listings.alertedAt));
+    const due = unalerted.filter((listing) =>
+      isChrono24ListingAlertDue(listing.addedAt, listing.alertAfterDays, now),
+    );
+    const claimed: Chrono24Listing[] = [];
+    for (const listing of due) {
+      const [updated] = await db.update(chrono24Listings)
+        .set({ alertedAt: now, updatedAt: now })
+        .where(and(
+          eq(chrono24Listings.id, listing.id),
+          isNull(chrono24Listings.alertedAt),
+        ))
+        .returning();
+      if (updated) claimed.push(updated);
+    }
+    return claimed;
   }
 
   // Clients

@@ -1,0 +1,628 @@
+import { useMemo, useState, type FormEvent } from "react";
+import { useEffect } from "react";
+import {
+  AlertCircle,
+  ArrowDownUp,
+  ArrowUpRight,
+  Bell,
+  Check,
+  CircleHelp,
+  Clock3,
+  ExternalLink,
+  Link2,
+  LoaderCircle,
+  Plus,
+  Search,
+  ShieldCheck,
+  Trash2,
+  Watch,
+  X,
+} from "lucide-react";
+import type { Chrono24Listing } from "@shared/schema";
+import {
+  useChrono24Listings,
+  useCreateChrono24Listing,
+  useDeleteChrono24Listing,
+  useUpdateChrono24Listing,
+} from "@/hooks/use-chrono24-listings";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+
+type ListingForm = {
+  url: string;
+  alertAfterDays: string;
+  brand: string;
+  model: string;
+  reference: string;
+  priceText: string;
+  scopeOfDelivery: string;
+  boxIncluded: string;
+  papersIncluded: string;
+};
+
+const emptyForm = (): ListingForm => ({
+  url: "",
+  alertAfterDays: "30",
+  brand: "",
+  model: "",
+  reference: "",
+  priceText: "",
+  scopeOfDelivery: "",
+  boxIncluded: "",
+  papersIncluded: "",
+});
+
+function listingForm(listing: Chrono24Listing): ListingForm {
+  return {
+    url: listing.url,
+    alertAfterDays: String(listing.alertAfterDays),
+    brand: listing.brand ?? "",
+    model: listing.model ?? "",
+    reference: listing.reference ?? "",
+    priceText: listing.priceText ?? "",
+    scopeOfDelivery: listing.scopeOfDelivery ?? "",
+    boxIncluded: listing.boxIncluded === null ? "" : String(listing.boxIncluded),
+    papersIncluded: listing.papersIncluded === null ? "" : String(listing.papersIncluded),
+  };
+}
+
+function dateValue(value: Date | string) {
+  const date = value instanceof Date ? value : new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
+function getAgeDays(addedAt: Date | string, now: Date) {
+  const start = dateValue(addedAt);
+  return start ? Math.max(0, Math.floor((now.getTime() - start.getTime()) / 86_400_000)) : 0;
+}
+
+function formatDate(value: Date | string | null) {
+  if (!value) return "—";
+  const date = dateValue(value);
+  return date
+    ? new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short", year: "numeric" }).format(date)
+    : "Date unavailable";
+}
+
+function errorMessage(error: unknown) {
+  if (error instanceof Error && error.message) return error.message;
+  return "Something went wrong. Please try again.";
+}
+
+function DetailField({
+  label,
+  value,
+  onChange,
+  placeholder,
+  maxLength,
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  placeholder?: string;
+  maxLength?: number;
+}) {
+  return (
+    <label className="block space-y-1.5">
+      <span className="text-xs font-semibold tracking-wide text-[#66766d]">{label}</span>
+      <Input
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        placeholder={placeholder}
+        maxLength={maxLength}
+        className="border-[#d8e2dc] bg-[#fffefa] text-[#243a31] placeholder:text-[#98a39b]"
+      />
+    </label>
+  );
+}
+
+function InclusionField({
+  label,
+  value,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <label className="block space-y-1.5">
+      <span className="text-xs font-semibold tracking-wide text-[#66766d]">{label}</span>
+      <select
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        className="h-11 w-full rounded-md border border-[#d8e2dc] bg-[#fffefa] px-3 text-sm text-[#243a31]"
+      >
+        <option value="">Unknown / not stated</option>
+        <option value="true">Included</option>
+        <option value="false">Not included</option>
+      </select>
+    </label>
+  );
+}
+
+function InclusionValue({ value }: { value: boolean | null }) {
+  if (value === null) return <span className="text-[#89958d]">Not stated</span>;
+  return value
+    ? <span className="inline-flex items-center gap-1.5 text-[#27644e]"><Check className="h-3.5 w-3.5" /> Included</span>
+    : <span className="inline-flex items-center gap-1.5 text-[#7d7169]"><X className="h-3.5 w-3.5" /> Not included</span>;
+}
+
+function ScrapeNotice({ listing }: { listing: Chrono24Listing }) {
+  if (listing.scrapeStatus === "manual") {
+    return (
+      <div className="inline-flex items-center gap-1.5 rounded-full border border-[#d8e7dc] bg-[#eef5ef] px-2.5 py-1 text-xs font-medium text-[#326c54]">
+        <Check className="h-3.5 w-3.5" /> Details adjusted manually
+      </div>
+    );
+  }
+  if (listing.scrapeStatus === "success") {
+    return (
+      <div className="inline-flex items-center gap-1.5 rounded-full border border-[#d8e7dc] bg-[#eef5ef] px-2.5 py-1 text-xs font-medium text-[#326c54]">
+        <Check className="h-3.5 w-3.5" /> Details captured
+      </div>
+    );
+  }
+  const partial = listing.scrapeStatus === "partial";
+  return (
+    <div className={`rounded-lg border px-3 py-2.5 ${partial ? "border-[#eadfca] bg-[#faf5e9]" : "border-[#ebd8d2] bg-[#fbf1ed]"}`}>
+      <div className={`flex items-center gap-2 text-xs font-semibold ${partial ? "text-[#896b32]" : "text-[#995b4f]"}`}>
+        <AlertCircle className="h-4 w-4 shrink-0" />
+        {partial ? "Some listing details need review" : "Listing details could not be captured"}
+      </div>
+      <p className="mt-1 text-xs leading-5 text-[#786f68]">
+        {listing.scrapeError || "You can enter or correct every extracted value manually."}
+      </p>
+      <p className="mt-1 text-[11px] font-medium text-[#8a796b]">Reference only — correct the details before negotiating.</p>
+    </div>
+  );
+}
+
+function ListingEditor({
+  open,
+  onOpenChange,
+  listing,
+  createMutation,
+  updateMutation,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  listing: Chrono24Listing | null;
+  createMutation: ReturnType<typeof useCreateChrono24Listing>;
+  updateMutation: ReturnType<typeof useUpdateChrono24Listing>;
+}) {
+  const [form, setForm] = useState<ListingForm>(emptyForm);
+  const [formError, setFormError] = useState("");
+  const isEditing = !!listing;
+  const urlChanged = !!listing && form.url.trim() !== listing.url;
+  const isSaving = createMutation.isPending || updateMutation.isPending;
+
+  useEffect(() => {
+    setForm(listing ? listingForm(listing) : emptyForm());
+    setFormError("");
+  }, [listing, open]);
+
+  const update = <K extends keyof ListingForm>(key: K, value: ListingForm[K]) => {
+    setForm((previous) => ({ ...previous, [key]: value }));
+    setFormError("");
+  };
+
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const url = form.url.trim();
+    const alertAfterDays = Number(form.alertAfterDays);
+    let parsedUrl: URL;
+    try {
+      parsedUrl = new URL(url);
+    } catch {
+      setFormError("Enter a valid Chrono24 listing URL.");
+      return;
+    }
+    if (
+      parsedUrl.protocol !== "https:"
+      || !["chrono24.com", "www.chrono24.com"].includes(parsedUrl.hostname.toLowerCase())
+      || !/--id\d+\.htm$/i.test(parsedUrl.pathname)
+    ) {
+      setFormError("Use a public HTTPS Chrono24 listing URL.");
+      return;
+    }
+    if (!Number.isInteger(alertAfterDays) || alertAfterDays < 1 || alertAfterDays > 3650) {
+      setFormError("Choose an alert threshold between 1 and 3,650 days.");
+      return;
+    }
+    try {
+      if (listing) {
+        await updateMutation.mutateAsync({
+          id: listing.id,
+          url,
+          alertAfterDays,
+          brand: form.brand.trim(),
+          model: form.model.trim(),
+          reference: form.reference.trim(),
+          priceText: form.priceText.trim(),
+          scopeOfDelivery: form.scopeOfDelivery.trim(),
+          boxIncluded: form.boxIncluded === "" ? null : form.boxIncluded === "true",
+          papersIncluded: form.papersIncluded === "" ? null : form.papersIncluded === "true",
+        });
+      } else {
+        await createMutation.mutateAsync({ url, alertAfterDays });
+      }
+      onOpenChange(false);
+    } catch (error) {
+      setFormError(errorMessage(error));
+    }
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-h-[92dvh] overflow-y-auto border-[#d8e2dc] bg-[#fbfcf8] sm:max-w-2xl">
+        <DialogHeader className="pr-7 text-left">
+          <div className="mb-1 inline-flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[.16em] text-[#987b4c]">
+            <Link2 className="h-3.5 w-3.5" /> Negotiation reference
+          </div>
+          <DialogTitle className="text-xl text-[#173c32]">{isEditing ? "Edit listing reference" : "Track a Chrono24 listing"}</DialogTitle>
+          <DialogDescription className="max-w-xl leading-5 text-[#718077]">
+            {isEditing
+              ? "Review captured information and correct any value from the public listing."
+              : "The age clock starts when you save this URL. Set a threshold for this listing only."}
+          </DialogDescription>
+        </DialogHeader>
+        <form onSubmit={submit} className="space-y-5">
+          <section className="space-y-3 rounded-xl border border-[#e1e8e1] bg-[#f5f7f2] p-4">
+            <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_180px]">
+              <DetailField label="Chrono24 listing URL" value={form.url} onChange={(value) => update("url", value)} placeholder="https://www.chrono24.com/…" maxLength={2000} />
+              <label className="block space-y-1.5">
+                <span className="text-xs font-semibold tracking-wide text-[#66766d]">Alert after</span>
+                <div className="relative">
+                  <Input type="number" min={1} max={3650} step={1} required value={form.alertAfterDays} onChange={(event) => update("alertAfterDays", event.target.value)} className="border-[#d8e2dc] bg-[#fffefa] pr-14 font-mono text-[#243a31]" />
+                  <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-[#7c8980]">days</span>
+                </div>
+              </label>
+            </div>
+            <p className="flex items-start gap-2 text-xs leading-5 text-[#79877e]"><Clock3 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#a17e43]" />Age is measured from the date you add the URL, not the marketplace’s original publish date.</p>
+            {urlChanged && <p className="rounded-lg border border-[#eadfca] bg-[#faf5e9] px-3 py-2.5 text-xs leading-5 text-[#896b32]">Changing the URL restarts the age clock and refreshes the captured details. Save the new URL first, then edit details if needed.</p>}
+          </section>
+
+          {isEditing && (
+            <>
+              <div className="flex items-center gap-2 border-b border-[#e5ebe5] pb-2 text-xs font-semibold uppercase tracking-[.13em] text-[#718077]">
+                <Watch className="h-4 w-4 text-[#a17e43]" /> Extracted details · editable
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <DetailField label="Brand" value={form.brand} onChange={(value) => update("brand", value)} maxLength={200} />
+                <DetailField label="Model" value={form.model} onChange={(value) => update("model", value)} maxLength={300} />
+                <DetailField label="Reference" value={form.reference} onChange={(value) => update("reference", value)} maxLength={200} />
+                <DetailField label="Price as listed" value={form.priceText} onChange={(value) => update("priceText", value)} placeholder="Keep currency and wording as shown" maxLength={200} />
+              </div>
+              <label className="block space-y-1.5">
+                <span className="text-xs font-semibold tracking-wide text-[#66766d]">Scope of delivery</span>
+                <textarea
+                  value={form.scopeOfDelivery}
+                  onChange={(event) => update("scopeOfDelivery", event.target.value)}
+                  rows={3}
+                  maxLength={1000}
+                  placeholder="Exact seller wording or other included items"
+                  className="w-full resize-y rounded-md border border-[#d8e2dc] bg-[#fffefa] px-3 py-2.5 text-sm text-[#243a31] placeholder:text-[#98a39b]"
+                />
+              </label>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <InclusionField label="Box included" value={form.boxIncluded} onChange={(value) => update("boxIncluded", value)} />
+                <InclusionField label="Papers included" value={form.papersIncluded} onChange={(value) => update("papersIncluded", value)} />
+              </div>
+              <p className="flex items-start gap-2 rounded-lg bg-[#f4f5ef] px-3 py-2.5 text-xs leading-5 text-[#7a857c]">
+                <CircleHelp className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#9a804c]" />
+                Unknown, included, and not included are stored separately for box and papers.
+              </p>
+            </>
+          )}
+          {formError && <p role="alert" className="flex items-start gap-2 rounded-lg border border-[#ebd8d2] bg-[#fbf1ed] px-3 py-2.5 text-sm text-[#995b4f]"><AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />{formError}</p>}
+          <DialogFooter className="gap-2 border-t border-[#e5ebe5] pt-4 sm:justify-between">
+            <span className="hidden items-center gap-1.5 text-xs text-[#8a958d] sm:flex"><ShieldCheck className="h-3.5 w-3.5" /> Separate from inventory accounting</span>
+            <div className="flex flex-col-reverse gap-2 sm:flex-row">
+              <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={isSaving}>Cancel</Button>
+              <Button type="submit" disabled={isSaving} className="bg-[#173c32] text-white hover:bg-[#245444]">
+                {isSaving && <LoaderCircle className="h-4 w-4 animate-spin" />}
+                {isSaving ? "Saving…" : isEditing ? "Save changes" : "Start tracking"}
+              </Button>
+            </div>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+export default function Chrono24ListingsPage() {
+  const listingsQuery = useChrono24Listings();
+  const createMutation = useCreateChrono24Listing();
+  const updateMutation = useUpdateChrono24Listing();
+  const deleteMutation = useDeleteChrono24Listing();
+  const [now, setNow] = useState(() => new Date());
+  const [editorOpen, setEditorOpen] = useState(false);
+  const [editing, setEditing] = useState<Chrono24Listing | null>(null);
+  const [deleting, setDeleting] = useState<Chrono24Listing | null>(null);
+  const [search, setSearch] = useState("");
+  const [sortBy, setSortBy] = useState<"threshold" | "age" | "recent">("threshold");
+  const [deleteError, setDeleteError] = useState("");
+
+  useEffect(() => {
+    const interval = window.setInterval(() => setNow(new Date()), 60_000);
+    return () => window.clearInterval(interval);
+  }, []);
+
+  const listings = listingsQuery.data ?? [];
+  const filteredListings = useMemo(() => {
+    const term = search.trim().toLocaleLowerCase();
+    const matches = listings.filter((listing) => !term || [
+      listing.brand, listing.model, listing.reference, listing.priceText, listing.url,
+    ].some((value) => value?.toLocaleLowerCase().includes(term)));
+    return [...matches].sort((a, b) => {
+      if (sortBy === "age") return getAgeDays(b.addedAt, now) - getAgeDays(a.addedAt, now);
+      if (sortBy === "recent") return (dateValue(b.addedAt)?.getTime() ?? 0) - (dateValue(a.addedAt)?.getTime() ?? 0);
+      const dueA = a.alertAfterDays - getAgeDays(a.addedAt, now);
+      const dueB = b.alertAfterDays - getAgeDays(b.addedAt, now);
+      return dueA - dueB;
+    });
+  }, [listings, now, search, sortBy]);
+
+  const dueCount = listings.filter((listing) => getAgeDays(listing.addedAt, now) >= listing.alertAfterDays).length;
+  const alertedCount = listings.filter((listing) => !!listing.alertedAt).length;
+  const attentionCount = listings.filter((listing) => listing.scrapeStatus !== "success").length;
+
+  const openCreate = () => {
+    setEditing(null);
+    setEditorOpen(true);
+  };
+  const openEdit = (listing: Chrono24Listing) => {
+    setEditing(listing);
+    setEditorOpen(true);
+  };
+  const confirmDelete = async () => {
+    if (!deleting) return;
+    setDeleteError("");
+    try {
+      await deleteMutation.mutateAsync(deleting.id);
+      setDeleting(null);
+    } catch (error) {
+      setDeleteError(errorMessage(error));
+    }
+  };
+
+  if (listingsQuery.isLoading) {
+    return (
+      <div className="space-y-6 pb-8" aria-label="Loading Chrono24 listing references">
+        <div className="space-y-3"><div className="h-3 w-40 animate-pulse rounded bg-[#e0e8df]" /><div className="h-9 w-72 animate-pulse rounded-lg bg-[#e0e8df]" /><div className="h-4 w-[min(90%,520px)] animate-pulse rounded bg-[#e7ece5]" /></div>
+        <div className="grid gap-3 sm:grid-cols-3">{[1, 2, 3].map((item) => <div key={item} className="h-24 animate-pulse rounded-xl border border-[#dce5dd] bg-[#fbfcf8]" />)}</div>
+        <div className="h-64 animate-pulse rounded-2xl border border-[#dce5dd] bg-[#fbfcf8]" />
+      </div>
+    );
+  }
+
+  if (listingsQuery.isError) {
+    return (
+      <section className="rounded-2xl border border-[#e5d7cf] bg-[#fffaf6] p-7 sm:p-9" role="alert">
+        <AlertCircle className="mb-4 h-6 w-6 text-[#a65c4b]" />
+        <h1 className="text-2xl font-semibold text-[#173c32]">Listing references could not load</h1>
+        <p className="mt-2 max-w-xl text-sm leading-6 text-[#68786f]">Your tracked marketplace references are unchanged. Check the connection and try again.</p>
+        <Button type="button" onClick={() => void listingsQuery.refetch()} className="mt-5 bg-[#173c32] text-white hover:bg-[#245444]">Try again</Button>
+      </section>
+    );
+  }
+
+  return (
+    <div className="space-y-6 pb-8">
+      <header className="flex flex-col justify-between gap-5 xl:flex-row xl:items-end">
+        <div>
+          <div className="mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-[.18em] text-[#79877d]">
+            <span className="h-px w-6 bg-[#c89b52]" /> Purchase research
+          </div>
+          <h1 className="text-3xl font-semibold tracking-tight text-[#173c32]">Chrono24 listing tracker</h1>
+          <p className="mt-2 max-w-2xl text-sm leading-6 text-[#68786f]">
+            Keep public listings close at hand for negotiation. Each reference has its own age threshold and stays outside inventory accounting.
+          </p>
+        </div>
+        <Button type="button" onClick={openCreate} className="shrink-0 bg-[#173c32] text-white hover:bg-[#245444]">
+          <Plus className="h-4 w-4" /> Track a listing
+        </Button>
+      </header>
+
+      <section className="grid grid-cols-1 gap-3 sm:grid-cols-3" aria-label="Listing tracker summary">
+        <div className="rounded-xl border border-[#dce5dd] bg-[#fbfcf8] p-4 sm:p-5">
+          <div className="flex items-center justify-between gap-3"><span className="text-xs font-semibold uppercase tracking-[.12em] text-[#7b897f]">Tracked references</span><Link2 className="h-4 w-4 text-[#a27e43]" /></div>
+          <div className="mt-2 font-mono text-3xl font-semibold tracking-tight text-[#183d33]">{listings.length}</div>
+          <p className="mt-1 text-xs text-[#7a887f]">Saved marketplace URLs</p>
+        </div>
+        <div className="rounded-xl border border-[#dce5dd] bg-[#fbfcf8] p-4 sm:p-5">
+          <div className="flex items-center justify-between gap-3"><span className="text-xs font-semibold uppercase tracking-[.12em] text-[#7b897f]">Threshold reached</span><Clock3 className="h-4 w-4 text-[#a27e43]" /></div>
+          <div className="mt-2 flex items-baseline gap-2"><span className={`font-mono text-3xl font-semibold tracking-tight ${dueCount ? "text-[#9b6542]" : "text-[#183d33]"}`}>{dueCount}</span><span className="text-xs text-[#7a887f]">of {listings.length} references</span></div>
+          <p className="mt-1 text-xs text-[#7a887f]">Age threshold reached</p>
+        </div>
+        <div className="rounded-xl border border-[#dce5dd] bg-[#fbfcf8] p-4 sm:p-5">
+          <div className="flex items-center justify-between gap-3"><span className="text-xs font-semibold uppercase tracking-[.12em] text-[#7b897f]">Capture needs review</span><AlertCircle className="h-4 w-4 text-[#a27e43]" /></div>
+          <div className="mt-2 flex items-baseline gap-2"><span className="font-mono text-3xl font-semibold tracking-tight text-[#183d33]">{attentionCount}</span><span className="text-xs text-[#7a887f]">{alertedCount} alert{alertedCount === 1 ? "" : "s"} shown</span></div>
+          <p className="mt-1 text-xs text-[#7a887f]">Partial or failed detail capture</p>
+        </div>
+      </section>
+
+      <section className="overflow-hidden rounded-2xl border border-[#dce5dd] bg-[#fbfcf8] shadow-[0_3px_12px_rgba(24,50,40,.04)]">
+        <div className="flex flex-col gap-4 border-b border-[#e5ebe5] px-4 py-4 sm:px-6 sm:py-5 lg:flex-row lg:items-center lg:justify-between">
+          <div>
+            <h2 className="text-lg font-semibold text-[#183d33]">Saved listing references</h2>
+            <p className="mt-1 text-sm text-[#75847a]">Age begins on the date each URL is added.</p>
+          </div>
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <label className="relative min-w-0 sm:min-w-56">
+              <Search aria-hidden="true" className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#849188]" />
+              <input aria-label="Search listings" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Brand, model, reference…" className="h-11 w-full rounded-lg border border-[#d8e2dc] bg-[#fffefa] py-2.5 pl-9 pr-3 text-sm text-[#233a31] outline-none focus:border-[#799b88] focus:ring-2 focus:ring-[#dce9de]" />
+            </label>
+            <label className="relative">
+              <span className="sr-only">Sort listings</span>
+              <ArrowDownUp aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#849188]" />
+              <select aria-label="Sort listings" value={sortBy} onChange={(event) => setSortBy(event.target.value as typeof sortBy)} className="h-11 w-full appearance-none rounded-lg border border-[#d8e2dc] bg-[#fffefa] py-2.5 pl-9 pr-8 text-sm text-[#31483d] sm:w-48">
+                <option value="threshold">Threshold first</option>
+                <option value="age">Oldest added</option>
+                <option value="recent">Recently added</option>
+              </select>
+            </label>
+          </div>
+        </div>
+
+        {listings.length === 0 ? (
+          <div className="px-6 py-14 text-center sm:py-16">
+            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl border border-[#dbe5dc] bg-[#f0f4ef] text-[#4e7863]"><Watch className="h-6 w-6" /></div>
+            <h3 className="mt-4 font-semibold text-[#294238]">No listing references yet</h3>
+            <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-[#718077]">Save a public Chrono24 URL to start its age clock and keep its asking details ready for a conversation.</p>
+            <Button type="button" onClick={openCreate} className="mt-5 bg-[#173c32] text-white hover:bg-[#245444]"><Plus className="h-4 w-4" /> Track your first listing</Button>
+          </div>
+        ) : filteredListings.length === 0 ? (
+          <div className="px-6 py-14 text-center">
+            <Search className="mx-auto h-6 w-6 text-[#a4b1a6]" />
+            <h3 className="mt-3 font-semibold text-[#294238]">No matching references</h3>
+            <p className="mt-1 text-sm text-[#718077]">Try a different brand, model, reference, price, or URL.</p>
+            <Button type="button" variant="outline" onClick={() => setSearch("")} className="mt-4 border-[#d8e2dc] text-[#315747]">Clear search</Button>
+          </div>
+        ) : (
+          <div className="divide-y divide-[#e8ede7]">
+            {filteredListings.map((listing) => {
+              const ageDays = getAgeDays(listing.addedAt, now);
+              const remaining = listing.alertAfterDays - ageDays;
+              const isDue = remaining <= 0;
+              const itemTitle = [listing.brand, listing.model].filter(Boolean).join(" ") || "Unidentified watch";
+              return (
+                <article key={listing.id} className="px-4 py-5 sm:px-6">
+                  <div className="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-[11px] font-semibold uppercase tracking-[.13em] text-[#7b897f]">{listing.brand || "Brand not captured"}</span>
+                        <span className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold ${isDue ? "border-[#ead5c9] bg-[#fbf0e9] text-[#9a6147]" : "border-[#d9e5dc] bg-[#f0f5ef] text-[#55725f]"}`}>
+                          {isDue ? <Bell className="h-3.5 w-3.5" /> : <Clock3 className="h-3.5 w-3.5" />}
+                          {isDue ? `${Math.abs(remaining)}d overdue` : `${remaining}d to alert`}
+                        </span>
+                        {listing.alertedAt && <span className="inline-flex items-center gap-1 rounded-full border border-[#e2e7e0] bg-[#f5f6f2] px-2.5 py-1 text-xs text-[#6e7d73]"><Check className="h-3.5 w-3.5" /> Alert shown</span>}
+                      </div>
+                      <h3 className="mt-2 text-lg font-semibold tracking-tight text-[#213d32]">{itemTitle}</h3>
+                      <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#7b887f]">
+                        {listing.reference && <span className="font-mono">Ref. {listing.reference}</span>}
+                        {listing.reference && <span className="hidden h-1 w-1 rounded-full bg-[#a9b4aa] sm:block" />}
+                        <span>Added {formatDate(listing.addedAt)}</span>
+                      </div>
+                      <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                        <div className="rounded-lg border border-[#e6ebe4] bg-[#f7f8f4] px-3 py-2.5">
+                          <div className="text-[10px] font-semibold uppercase tracking-[.12em] text-[#849087]">Tracked age</div>
+                          <div className="mt-1 font-mono text-sm font-semibold text-[#294238]">{ageDays} <span className="font-sans text-xs font-normal text-[#77857c]">days</span></div>
+                        </div>
+                        <div className="rounded-lg border border-[#e6ebe4] bg-[#f7f8f4] px-3 py-2.5">
+                          <div className="text-[10px] font-semibold uppercase tracking-[.12em] text-[#849087]">Alert threshold</div>
+                          <div className="mt-1 font-mono text-sm font-semibold text-[#294238]">{listing.alertAfterDays} <span className="font-sans text-xs font-normal text-[#77857c]">days</span></div>
+                        </div>
+                        <div className="rounded-lg border border-[#e6ebe4] bg-[#f7f8f4] px-3 py-2.5">
+                          <div className="text-[10px] font-semibold uppercase tracking-[.12em] text-[#849087]">Price as listed</div>
+                          <div className="mt-1 truncate text-sm font-semibold text-[#294238]" title={listing.priceText || "Not captured"}>{listing.priceText || <span className="font-normal text-[#89958d]">Not captured</span>}</div>
+                        </div>
+                        <div className="rounded-lg border border-[#e6ebe4] bg-[#f7f8f4] px-3 py-2.5">
+                          <div className="text-[10px] font-semibold uppercase tracking-[.12em] text-[#849087]">Alert delivery</div>
+                          <div className="mt-1 text-sm font-semibold text-[#294238]">{listing.alertedAt ? `Shown ${formatDate(listing.alertedAt)}` : isDue ? "Due · not yet shown" : "Not shown"}</div>
+                        </div>
+                      </div>
+                      <div className="mt-3 grid gap-3 rounded-xl border border-[#e6ebe4] bg-[#fdfdf9] p-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
+                        <div className="min-w-0">
+                          <div className="text-[10px] font-semibold uppercase tracking-[.12em] text-[#849087]">Public listing</div>
+                          <a href={listing.url} target="_blank" rel="noreferrer" className="mt-1 flex min-w-0 items-center gap-1.5 text-sm text-[#527465] hover:text-[#173c32]">
+                            <span className="truncate">{listing.url}</span><ExternalLink className="h-3.5 w-3.5 shrink-0" />
+                          </a>
+                        </div>
+                        <a href={listing.url} target="_blank" rel="noreferrer" className="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-[#d6e1d8] bg-[#f4f7f2] px-3 text-xs font-semibold text-[#315747] hover:bg-[#eaf1e9]">
+                          Open listing <ArrowUpRight className="h-3.5 w-3.5" />
+                        </a>
+                      </div>
+                      <div className="mt-3 grid gap-3 sm:grid-cols-[minmax(0,1.5fr)_minmax(230px,1fr)]">
+                        <div className="rounded-xl border border-[#e6ebe4] bg-[#fdfdf9] p-3">
+                          <div className="text-[10px] font-semibold uppercase tracking-[.12em] text-[#849087]">Scope of delivery</div>
+                          <p className="mt-1 whitespace-pre-wrap text-sm leading-5 text-[#586a60]">{listing.scopeOfDelivery || <span className="text-[#89958d]">Not captured</span>}</p>
+                          <div className="mt-3 flex flex-wrap gap-x-5 gap-y-2 border-t border-[#edf0eb] pt-2.5 text-xs">
+                            <div className="flex gap-1.5"><span className="font-medium text-[#77857c]">Box</span><InclusionValue value={listing.boxIncluded} /></div>
+                            <div className="flex gap-1.5"><span className="font-medium text-[#77857c]">Papers</span><InclusionValue value={listing.papersIncluded} /></div>
+                          </div>
+                        </div>
+                        <div className="flex flex-col justify-between gap-3">
+                          <ScrapeNotice listing={listing} />
+                          <div className="flex flex-wrap gap-2">
+                            <Button type="button" variant="outline" onClick={() => openEdit(listing)} className="border-[#d7e1d8] bg-[#fbfcf8] text-[#315747]">
+                              Edit details
+                            </Button>
+                            <Button type="button" variant="ghost" onClick={() => { setDeleting(listing); setDeleteError(""); }} className="text-[#8d655b] hover:bg-[#fbf1ed] hover:text-[#9a5145]" aria-label={`Delete ${itemTitle} listing reference`}>
+                              <Trash2 className="h-4 w-4" /> Delete
+                            </Button>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        )}
+        {listings.length > 0 && <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#e5ebe5] bg-[#f7f8f4] px-4 py-3 text-xs text-[#7a887f] sm:px-6"><span>{filteredListings.length} of {listings.length} references</span><span className="inline-flex items-center gap-1.5"><ShieldCheck className="h-3.5 w-3.5 text-[#66816f]" /> Negotiation research only · not inventory</span></div>}
+      </section>
+
+      {createMutation.isError && !editorOpen && (
+        <div role="alert" className="flex items-start justify-between gap-4 rounded-xl border border-[#ebd8d2] bg-[#fbf1ed] p-4 text-sm text-[#995b4f]">
+          <span className="flex items-start gap-2"><AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />The new reference could not be saved. Open the form and try again.</span>
+          <Button type="button" variant="outline" onClick={openCreate} className="min-h-9 shrink-0 border-[#e7cec5] text-[#8d584d]">Review</Button>
+        </div>
+      )}
+      {(updateMutation.isError || deleteMutation.isError) && !editorOpen && !deleteError && (
+        <div role="alert" className="rounded-xl border border-[#ebd8d2] bg-[#fbf1ed] p-4 text-sm text-[#995b4f]">The last change could not be saved. Your listing remains available; try the action again.</div>
+      )}
+
+      <ListingEditor
+        open={editorOpen}
+        onOpenChange={(open) => { setEditorOpen(open); if (!open) setEditing(null); }}
+        listing={editing}
+        createMutation={createMutation}
+        updateMutation={updateMutation}
+      />
+      <AlertDialog open={!!deleting} onOpenChange={(open) => { if (!open && !deleteMutation.isPending) { setDeleting(null); setDeleteError(""); } }}>
+        <AlertDialogContent className="border-[#d8e2dc] bg-[#fbfcf8]">
+          <AlertDialogHeader>
+            <AlertDialogTitle className="text-[#173c32]">Delete this listing reference?</AlertDialogTitle>
+            <AlertDialogDescription className="leading-6 text-[#718077]">
+              This removes the saved URL and captured listing details from the tracker. It does not affect inventory.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          {deleteError && <p role="alert" className="rounded-lg border border-[#ebd8d2] bg-[#fbf1ed] px-3 py-2.5 text-sm text-[#995b4f]">{deleteError}</p>}
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deleteMutation.isPending} className="border-[#d8e2dc] text-[#53675b]">Keep reference</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={deleteMutation.isPending}
+              onClick={(event) => { event.preventDefault(); void confirmDelete(); }}
+              className="bg-[#9a5145] text-white hover:bg-[#85473e]"
+            >
+              {deleteMutation.isPending && <LoaderCircle className="h-4 w-4 animate-spin" />}
+              {deleteMutation.isPending ? "Deleting…" : "Delete reference"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </div>
+  );
+}

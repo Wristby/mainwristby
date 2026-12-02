@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import {
   insertClientSchema, insertInventorySchema, insertExpenseSchema, clients, inventory, expenses,
-  inventoryPriceHistory, inventorySales, inventoryReturns, inventoryTimingReadings,
+  inventoryPriceHistory, inventorySales, inventoryReturns, inventoryTimingReadings, chrono24Listings,
   type InventoryItem, type InventorySale, type InventoryReturn,
 } from './schema';
 import { deliveryDateError } from './delivery';
@@ -12,6 +12,7 @@ import { isCalendarDate } from './delivery';
 import { storeWarrantyMonthsSchema } from './warranty';
 import { serviceVisitSchema } from './service-history';
 import { createInventoryTimingReadingSchema, inventoryTimingSettingsSchema } from './timing';
+import { chrono24ListingCreateInputSchema, chrono24ListingUpdateInputSchema } from './chrono24-listings';
 
 // Helper to transform date strings to Date objects or null
 const dateStringToDate = z.union([
@@ -448,6 +449,44 @@ export const api = {
         204: z.void(),
         404: errorSchemas.notFound,
       },
+    },
+  },
+  chrono24Listings: {
+    list: {
+      method: "GET" as const,
+      path: "/api/chrono24-listings",
+      responses: { 200: z.array(z.custom<typeof chrono24Listings.$inferSelect>()) },
+    },
+    create: {
+      method: "POST" as const,
+      path: "/api/chrono24-listings",
+      input: chrono24ListingCreateInputSchema,
+      responses: {
+        201: z.custom<typeof chrono24Listings.$inferSelect>(),
+        400: errorSchemas.validation,
+        409: errorSchemas.validation,
+      },
+    },
+    update: {
+      method: "PATCH" as const,
+      path: "/api/chrono24-listings/:id",
+      input: chrono24ListingUpdateInputSchema,
+      responses: {
+        200: z.custom<typeof chrono24Listings.$inferSelect>(),
+        400: errorSchemas.validation,
+        404: errorSchemas.notFound,
+        409: errorSchemas.validation,
+      },
+    },
+    delete: {
+      method: "DELETE" as const,
+      path: "/api/chrono24-listings/:id",
+      responses: { 204: z.void(), 404: errorSchemas.notFound },
+    },
+    claimDueAlerts: {
+      method: "POST" as const,
+      path: "/api/chrono24-listings/alerts/claim",
+      responses: { 200: z.array(z.custom<typeof chrono24Listings.$inferSelect>()) },
     },
   },
   dashboard: {

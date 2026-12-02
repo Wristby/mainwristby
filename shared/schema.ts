@@ -1,5 +1,5 @@
-import { pgTable, text, serial, integer, boolean, timestamp, date, varchar, jsonb, index, uniqueIndex, real } from "drizzle-orm/pg-core";
-import { relations } from "drizzle-orm";
+import { pgTable, text, serial, integer, boolean, timestamp, date, varchar, jsonb, index, uniqueIndex, real, check } from "drizzle-orm/pg-core";
+import { relations, sql } from "drizzle-orm";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 import { users } from "./models/auth";
@@ -41,6 +41,37 @@ export const dealerNotebookEntries = pgTable("dealer_notebook_entries", {
   updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
 });
 export type DealerNotebookEntry = typeof dealerNotebookEntries.$inferSelect;
+
+// Chrono24 listings are tracked separately from business inventory. They are
+// negotiation references and never participate in watch financial reporting.
+export const chrono24Listings = pgTable("chrono24_listings", {
+  id: serial("id").primaryKey(),
+  url: text("url").notNull(),
+  addedAt: timestamp("added_at", { withTimezone: true }).defaultNow().notNull(),
+  alertAfterDays: integer("alert_after_days").notNull(),
+  brand: text("brand").notNull().default(""),
+  model: text("model").notNull().default(""),
+  reference: text("reference").notNull().default(""),
+  priceText: text("price_text").notNull().default(""),
+  scopeOfDelivery: text("scope_of_delivery").notNull().default(""),
+  boxIncluded: boolean("box_included"),
+  papersIncluded: boolean("papers_included"),
+  scrapeStatus: text("scrape_status", {
+    enum: ["success", "partial", "failed", "manual"],
+  }).notNull().default("failed"),
+  scrapeError: text("scrape_error"),
+  alertedAt: timestamp("alerted_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+}, (table) => [
+  uniqueIndex("chrono24_listings_url_unique").on(table.url),
+  index("chrono24_listings_added_at_idx").on(table.addedAt),
+  index("chrono24_listings_alerted_at_idx").on(table.alertedAt),
+  check("chrono24_listings_alert_after_days_check", sql`${table.alertAfterDays} BETWEEN 1 AND 3650`),
+  check("chrono24_listings_scrape_status_check", sql`${table.scrapeStatus} IN ('success', 'partial', 'failed', 'manual')`),
+]);
+export type Chrono24Listing = typeof chrono24Listings.$inferSelect;
+export type InsertChrono24Listing = typeof chrono24Listings.$inferInsert;
 
 // Holds apply to a profile or a watch (including its financial/expense records).
 // recordId intentionally has no FK: a hold must never cascade away.

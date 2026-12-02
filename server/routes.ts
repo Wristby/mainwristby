@@ -30,6 +30,12 @@ import { personalCollectionValuationInputSchema } from "@shared/personal-collect
 import { DEFAULT_WARRANTY_MONTHS, WARRANTY_TERM_OPTIONS } from "@shared/warranty";
 import { getSoldDate } from "@shared/sold-date";
 import { DEFAULT_LISTING_TITLE_PROMPT } from "@shared/ai-prompts";
+import type { InsertChrono24Listing } from "@shared/schema";
+import {
+  Chrono24ListingUrlError,
+  normalizeChrono24ListingUrl,
+  scrapeChrono24Listing,
+} from "./chrono24-listing-scraper";
 
 const DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite";
 const GEMINI_FALLBACK_MODELS = [
@@ -194,6 +200,140 @@ export async function registerRoutes(
   registerRetentionRoutes(app);
 
   // === API ROUTES ===
+
+  // Chrono24 negotiation references are stored separately from inventory.
+  app.get(api.chrono24Listings.list.path, isAuthenticated, async (_req, res) => {
+    try {
+      res.json(await storage.getChrono24Listings());
+    } catch {
+      res.status(500).json({ message: "Could not load Chrono24 listings. Please try again." });
+    }
+  });
+
+  app.post(api.chrono24Listings.create.path, isAuthenticated, async (req, res) => {
+    try {
+      const input = api.chrono24Listings.create.input.parse(req.body);
+      let url: string;
+      try {
+        url = normalizeChrono24ListingUrl(input.url);
+      } catch (error) {
+        if (error instanceof Chrono24ListingUrlError) {
+          return res.status(400).json({ message: error.message });
+        }
+        throw error;
+      }
+
+      const scraped = await scrapeChrono24Listing(url);
+      const listing = await storage.createChrono24Listing({
+        url,
+        alertAfterDays: input.alertAfterDays,
+        ...scraped,
+      });
+      res.status(201).json(listing);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: error.errors[0]?.message ?? "Check the listing details." });
+      }
+      const databaseError = error as { code?: string };
+      if (databaseError.code === "23505") {
+        return res.status(409).json({ message: "This Chrono24 listing is already being tracked." });
+      }
+      console.error("Could not save Chrono24 listing", { code: databaseError.code ?? "unknown" });
+      res.status(500).json({ message: "Could not save this Chrono24 listing. Please try again." });
+    }
+  });
+
+  app.patch(api.chrono24Listings.update.path, isAuthenticated, async (req, res) => {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id < 1) {
+      return res.status(400).json({ message: "Invalid listing." });
+    }
+    try {
+      const input = api.chrono24Listings.update.input.parse(req.body);
+      const current = await storage.getChrono24Listing(id);
+      if (!current) return res.status(404).json({ message: "Chrono24 listing not found." });
+
+      let normalizedUrl: string | undefined;
+      if (input.url !== undefined) {
+        try {
+          normalizedUrl = normalizeChrono24ListingUrl(input.url);
+        } catch (error) {
+          if (error instanceof Chrono24ListingUrlError) {
+            return res.status(400).json({ message: error.message });
+          }
+          throw error;
+        }
+      }
+
+      let updates: Partial<InsertChrono24Listing>;
+      if (normalizedUrl && normalizedUrl !== current.url) {
+        const scraped = await scrapeChrono24Listing(normalizedUrl);
+        updates = {
+          ...scraped,
+          url: normalizedUrl,
+          alertAfterDays: input.alertAfterDays ?? current.alertAfterDays,
+          addedAt: new Date(),
+          alertedAt: null,
+        };
+      } else {
+        updates = { ...input };
+        if (normalizedUrl) updates.url = normalizedUrl;
+        const manualDetailsChanged = ([
+          ["brand", input.brand],
+          ["model", input.model],
+          ["reference", input.reference],
+          ["priceText", input.priceText],
+          ["scopeOfDelivery", input.scopeOfDelivery],
+          ["boxIncluded", input.boxIncluded],
+          ["papersIncluded", input.papersIncluded],
+        ] as const).some(([field, value]) => value !== undefined && value !== current[field]);
+        if (manualDetailsChanged) {
+          updates.scrapeStatus = "manual";
+          updates.scrapeError = null;
+        }
+      }
+
+      const listing = await storage.updateChrono24Listing(id, updates);
+      if (!listing) return res.status(404).json({ message: "Chrono24 listing not found." });
+      res.json(listing);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: error.errors[0]?.message ?? "Check the listing details." });
+      }
+      const databaseError = error as { code?: string };
+      if (databaseError.code === "23505") {
+        return res.status(409).json({ message: "This Chrono24 listing is already being tracked." });
+      }
+      console.error("Could not update Chrono24 listing", { code: databaseError.code ?? "unknown" });
+      res.status(500).json({ message: "Could not update this Chrono24 listing. Please try again." });
+    }
+  });
+
+  app.delete(api.chrono24Listings.delete.path, isAuthenticated, async (req, res) => {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id < 1) {
+      return res.status(400).json({ message: "Invalid listing." });
+    }
+    try {
+      const deleted = await storage.deleteChrono24Listing(id);
+      if (!deleted) return res.status(404).json({ message: "Chrono24 listing not found." });
+      res.sendStatus(204);
+    } catch (error) {
+      const databaseError = error as { code?: string };
+      console.error("Could not delete Chrono24 listing", { code: databaseError.code ?? "unknown" });
+      res.status(500).json({ message: "Could not delete this Chrono24 listing. Please try again." });
+    }
+  });
+
+  app.post(api.chrono24Listings.claimDueAlerts.path, isAuthenticated, async (_req, res) => {
+    try {
+      res.json(await storage.claimDueChrono24ListingAlerts());
+    } catch (error) {
+      const databaseError = error as { code?: string };
+      console.error("Could not check Chrono24 listing alerts", { code: databaseError.code ?? "unknown" });
+      res.status(500).json({ message: "Could not check listing alerts. Please try again." });
+    }
+  });
 
   // Clients
   registerClientBackfillRoutes(app);
