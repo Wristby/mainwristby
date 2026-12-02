@@ -102,6 +102,7 @@ function extractModel() {
   const modelLink = queryAny([
     "a[href*='catalogModelId=']",
     "a[data-interaction-event-context='model']",
+    "a[href*='--mod'][href$='.htm']",
     "[data-qa='model']",
     "[data-testid='model']",
     "[itemprop='model']",
