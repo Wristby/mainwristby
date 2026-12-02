@@ -6,7 +6,6 @@ import {
   ArrowUpRight,
   Bell,
   Check,
-  CircleHelp,
   Clock3,
   ExternalLink,
   Link2,
@@ -16,7 +15,6 @@ import {
   ShieldCheck,
   Trash2,
   Watch,
-  X,
 } from "lucide-react";
 import type { Chrono24Listing } from "@shared/schema";
 import type { Chrono24ListingScrapeResult } from "@shared/chrono24-listings";
@@ -62,8 +60,6 @@ type ListingForm = {
   expectedResalePrice: string;
   scopeOfDelivery: string;
   notes: string;
-  boxIncluded: string;
-  papersIncluded: string;
 };
 
 function dateInputValue(value: Date) {
@@ -97,8 +93,6 @@ const emptyForm = (defaultAlertDays: number): ListingForm => ({
   expectedResalePrice: "",
   scopeOfDelivery: "",
   notes: "",
-  boxIncluded: "",
-  papersIncluded: "",
 });
 
 function listingForm(listing: Chrono24Listing): ListingForm {
@@ -117,8 +111,6 @@ function listingForm(listing: Chrono24Listing): ListingForm {
       : (listing.expectedResalePriceCents / 100).toFixed(2),
     scopeOfDelivery: listing.scopeOfDelivery ?? "",
     notes: listing.notes ?? "",
-    boxIncluded: listing.boxIncluded === null ? "" : String(listing.boxIncluded),
-    papersIncluded: listing.papersIncluded === null ? "" : String(listing.papersIncluded),
   };
 }
 
@@ -270,41 +262,6 @@ function DetailField({
   );
 }
 
-function InclusionField({
-  label,
-  value,
-  onChange,
-  disabled = false,
-}: {
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-  disabled?: boolean;
-}) {
-  return (
-    <label className="block space-y-1.5">
-      <span className="text-xs font-semibold tracking-wide text-[#66766d]">{label}</span>
-      <select
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        disabled={disabled}
-        className="h-11 w-full rounded-md border border-[#d8e2dc] bg-[#fffefa] px-3 text-sm text-[#243a31]"
-      >
-        <option value="">Unknown / not stated</option>
-        <option value="true">Included</option>
-        <option value="false">Not included</option>
-      </select>
-    </label>
-  );
-}
-
-function InclusionValue({ value }: { value: boolean | null }) {
-  if (value === null) return <span className="text-[#89958d]">Not stated</span>;
-  return value
-    ? <span className="inline-flex items-center gap-1.5 text-[#27644e]"><Check className="h-3.5 w-3.5" /> Included</span>
-    : <span className="inline-flex items-center gap-1.5 text-[#7d7169]"><X className="h-3.5 w-3.5" /> Not included</span>;
-}
-
 function ScrapeNotice({ listing }: { listing: Chrono24Listing }) {
   if (listing.scrapeStatus === "manual") {
     return (
@@ -391,7 +348,7 @@ function ListingEditor({
       setScrapeFeedback(null);
       setManualDetailsEdited(false);
     }
-    if (["brand", "model", "reference", "priceText", "scopeOfDelivery", "boxIncluded", "papersIncluded"].includes(key)) {
+    if (["brand", "model", "reference", "priceText", "scopeOfDelivery"].includes(key)) {
       setManualDetailsEdited(true);
     }
     setForm((previous) => {
@@ -407,8 +364,6 @@ function ListingEditor({
         next.priceText = "";
         next.expectedResalePrice = "";
         next.scopeOfDelivery = "";
-        next.boxIncluded = "";
-        next.papersIncluded = "";
       }
       return next;
     });
@@ -445,8 +400,6 @@ function ListingEditor({
         reference: form.reference.trim(),
         priceText: form.priceText.trim(),
         scopeOfDelivery: form.scopeOfDelivery.trim(),
-        boxIncluded: form.boxIncluded,
-        papersIncluded: form.papersIncluded,
       };
       const fetchedDetails = {
         brand: result.brand,
@@ -454,15 +407,13 @@ function ListingEditor({
         reference: result.reference,
         priceText: result.priceText,
         scopeOfDelivery: result.scopeOfDelivery,
-        boxIncluded: result.boxIncluded === null ? "" : String(result.boxIncluded),
-        papersIncluded: result.papersIncluded === null ? "" : String(result.papersIncluded),
       };
       const mergedDetails = Object.fromEntries(
         Object.entries(fetchedDetails).map(([key, fetchedValue]) => {
           const currentValue = currentDetails[key as keyof typeof currentDetails];
           return [key, currentValue && currentValue !== "" ? currentValue : fetchedValue];
         }),
-      ) as Pick<ListingForm, "brand" | "model" | "reference" | "priceText" | "scopeOfDelivery" | "boxIncluded" | "papersIncluded">;
+      ) as Pick<ListingForm, "brand" | "model" | "reference" | "priceText" | "scopeOfDelivery">;
       const retainedManualValues = Object.keys(fetchedDetails).some((key) => {
         const field = key as keyof typeof currentDetails;
         const currentValue = currentDetails[field];
@@ -523,8 +474,6 @@ function ListingEditor({
           expectedResalePriceCents,
           scopeOfDelivery: form.scopeOfDelivery.trim(),
           notes: notes.trim(),
-          boxIncluded: form.boxIncluded === "" ? null : form.boxIncluded === "true",
-          papersIncluded: form.papersIncluded === "" ? null : form.papersIncluded === "true",
         });
       } else {
         const details = {
@@ -534,8 +483,6 @@ function ListingEditor({
           priceText: form.priceText.trim(),
           expectedResalePriceCents,
           scopeOfDelivery: form.scopeOfDelivery.trim(),
-          boxIncluded: form.boxIncluded === "" ? null : form.boxIncluded === "true",
-          papersIncluded: form.papersIncluded === "" ? null : form.papersIncluded === "true",
         };
         const manualOnlyDetails = {
           ...(details.brand ? { brand: details.brand } : {}),
@@ -546,8 +493,6 @@ function ListingEditor({
             ? { expectedResalePriceCents: details.expectedResalePriceCents }
             : {}),
           ...(details.scopeOfDelivery ? { scopeOfDelivery: details.scopeOfDelivery } : {}),
-          ...(form.boxIncluded !== "" ? { boxIncluded: details.boxIncluded } : {}),
-          ...(form.papersIncluded !== "" ? { papersIncluded: details.papersIncluded } : {}),
         };
         await createMutation.mutateAsync({
           url,
@@ -691,14 +636,6 @@ function ListingEditor({
               className="w-full resize-y rounded-md border border-[#d8e2dc] bg-[#fffefa] px-3 py-2.5 text-sm text-[#243a31] placeholder:text-[#98a39b]"
             />
           </label>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <InclusionField label="Box included" value={form.boxIncluded} onChange={(value) => update("boxIncluded", value)} disabled={isScraping} />
-            <InclusionField label="Papers included" value={form.papersIncluded} onChange={(value) => update("papersIncluded", value)} disabled={isScraping} />
-          </div>
-          <p className="flex items-start gap-2 rounded-lg bg-[#f4f5ef] px-3 py-2.5 text-xs leading-5 text-[#7a857c]">
-            <CircleHelp className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#9a804c]" />
-            Unknown, included, and not included are stored separately for box and papers.
-          </p>
           <label className="block space-y-1.5">
             <span className="text-xs font-semibold tracking-wide text-[#66766d]">Notes</span>
             <textarea
@@ -956,10 +893,6 @@ export default function Chrono24ListingsPage() {
                         <div className="rounded-xl border border-[#e6ebe4] bg-[#fdfdf9] p-3">
                           <div className="text-[10px] font-semibold uppercase tracking-[.12em] text-[#849087]">Scope of delivery</div>
                           <p className="mt-1 whitespace-pre-wrap text-sm leading-5 text-[#586a60]">{listing.scopeOfDelivery || <span className="text-[#89958d]">Not captured</span>}</p>
-                          <div className="mt-3 flex flex-wrap gap-x-5 gap-y-2 border-t border-[#edf0eb] pt-2.5 text-xs">
-                            <div className="flex gap-1.5"><span className="font-medium text-[#77857c]">Box</span><InclusionValue value={listing.boxIncluded} /></div>
-                            <div className="flex gap-1.5"><span className="font-medium text-[#77857c]">Papers</span><InclusionValue value={listing.papersIncluded} /></div>
-                          </div>
                         </div>
                         <div className="flex flex-col justify-between gap-3">
                           <ScrapeNotice listing={listing} />

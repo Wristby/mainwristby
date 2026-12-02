@@ -99,8 +99,66 @@ function extractBrand() {
 }
 
 function extractModel() {
-  const modelLink = document.querySelector("a[href*='catalogModelId=']");
-  return textOf(modelLink) || null;
+  const modelLink = queryAny([
+    "a[href*='catalogModelId=']",
+    "a[data-interaction-event-context='model']",
+    "[data-qa='model']",
+    "[data-testid='model']",
+    "[itemprop='model']",
+  ]);
+  const linkedModel = textOf(modelLink);
+  if (linkedModel) return linkedModel;
+
+  // Some listing layouts expose the model as a label/value specification instead of a catalog link.
+  const labels = document.querySelectorAll(
+    "dt, th, .rbt-article-info-label, [class*='label'], [class*='key'], [class*='spec-name']"
+  );
+  for (const label of labels) {
+    const name = (textOf(label) || "").replace(/\s*:\s*$/, "").trim();
+    if (!/^model(?:\s+name)?$/i.test(name)) continue;
+    const valueNode = label.nextElementSibling ||
+      label.parentElement?.nextElementSibling?.querySelector("dd, td, [class*='value']") ||
+      label.parentElement?.querySelector("dd, td, [class*='value']");
+    const value = textOf(valueNode);
+    if (value && value.length < 120) return value;
+  }
+
+  // Structured data can contain a dedicated model value even when the visible link is absent.
+  for (const script of document.querySelectorAll('script[type="application/ld+json"]')) {
+    try {
+      const parsed = JSON.parse(script.textContent);
+      const items = Array.isArray(parsed)
+        ? parsed
+        : [parsed, ...(Array.isArray(parsed?.["@graph"]) ? parsed["@graph"] : [])];
+      for (const item of items) {
+        const model = typeof item?.model === "string" ? item.model : item?.model?.name;
+        if (typeof model === "string" && model.trim()) return model.trim();
+      }
+    } catch (_) {}
+  }
+
+  // Chrono24 listing slugs usually contain the model when the page omits a model link.
+  const pathSegments = location.pathname.split("/").filter(Boolean);
+  if (pathSegments.length > 1) {
+    let slug = pathSegments[pathSegments.length - 1];
+    try {
+      slug = decodeURIComponent(slug);
+    } catch (_) {}
+    slug = slug
+      .replace(/(?:--|-)?id\d+\.htm$/i, "")
+      .replace(/\.htm$/i, "")
+      .replace(/--/g, "-")
+      .replace(/-+/g, " ")
+      .trim();
+    if (slug) {
+      return slug
+        .split(/\s+/)
+        .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+        .join(" ");
+    }
+  }
+
+  return null;
 }
 
 function extractPrice() {
