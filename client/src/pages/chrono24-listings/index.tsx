@@ -28,6 +28,7 @@ import {
   useScrapeChrono24Listing,
   useUpdateChrono24Listing,
 } from "@/hooks/use-chrono24-listings";
+import { calculateChrono24MaxBuyPriceCents } from "@shared/chrono24-listings";
 import { useSettings } from "@/hooks/use-settings";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -58,6 +59,7 @@ type ListingForm = {
   model: string;
   reference: string;
   priceText: string;
+  expectedResalePrice: string;
   scopeOfDelivery: string;
   notes: string;
   boxIncluded: string;
@@ -92,6 +94,7 @@ const emptyForm = (defaultAlertDays: number): ListingForm => ({
   model: "",
   reference: "",
   priceText: "",
+  expectedResalePrice: "",
   scopeOfDelivery: "",
   notes: "",
   boxIncluded: "",
@@ -109,6 +112,9 @@ function listingForm(listing: Chrono24Listing): ListingForm {
     model: listing.model ?? "",
     reference: listing.reference ?? "",
     priceText: listing.priceText ?? "",
+    expectedResalePrice: listing.expectedResalePriceCents == null
+      ? ""
+      : (listing.expectedResalePriceCents / 100).toFixed(2),
     scopeOfDelivery: listing.scopeOfDelivery ?? "",
     notes: listing.notes ?? "",
     boxIncluded: listing.boxIncluded === null ? "" : String(listing.boxIncluded),
@@ -137,6 +143,28 @@ function formatDate(value: Date | string | null) {
 function errorMessage(error: unknown) {
   if (error instanceof Error && error.message) return error.message;
   return "Something went wrong. Please try again.";
+}
+
+function parseEuroPriceCents(value: string): number | null {
+  if (!value.trim()) return null;
+  const amount = Number(value);
+  if (!Number.isFinite(amount) || amount <= 0) return null;
+  const cents = Math.round(amount * 100);
+  return cents <= 2_147_483_647 ? cents : null;
+}
+
+function formatEuroCents(value: number | null | undefined): string {
+  if (value === null || value === undefined) return "—";
+  return new Intl.NumberFormat("de-DE", {
+    style: "currency",
+    currency: "EUR",
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).format(value / 100);
+}
+
+function formatPercent(value: number): string {
+  return new Intl.NumberFormat("de-DE", { maximumFractionDigits: 2 }).format(value);
 }
 
 function isValidChrono24ListingUrl(value: string) {
@@ -305,6 +333,8 @@ function ListingEditor({
   onOpenChange,
   listing,
   defaultAlertDays,
+  defaultMarginPercent,
+  chrono24CommissionPercent,
   createMutation,
   updateMutation,
 }: {
@@ -312,6 +342,8 @@ function ListingEditor({
   onOpenChange: (open: boolean) => void;
   listing: Chrono24Listing | null;
   defaultAlertDays: number;
+  defaultMarginPercent: number;
+  chrono24CommissionPercent: number;
   createMutation: ReturnType<typeof useCreateChrono24Listing>;
   updateMutation: ReturnType<typeof useUpdateChrono24Listing>;
 }) {
@@ -325,6 +357,12 @@ function ListingEditor({
   const isEditing = !!listing;
   const urlChanged = !!listing && form.url.trim() !== listing.url;
   const notes = form.notes ?? "";
+  const expectedResalePriceCents = parseEuroPriceCents(form.expectedResalePrice);
+  const maxBuyPriceCents = calculateChrono24MaxBuyPriceCents(
+    expectedResalePriceCents,
+    defaultMarginPercent,
+    chrono24CommissionPercent,
+  );
   const isSaving = createMutation.isPending || updateMutation.isPending;
   const isScraping = isBrowserScraping || scrapeMutation.isPending;
 
@@ -353,12 +391,14 @@ function ListingEditor({
       const next = { ...previous, [key]: value };
       if (key === "url" && listing && String(value).trim() !== listing.url) {
         next.listingDate = dateInputValue(new Date());
+        next.expectedResalePrice = "";
       }
       if (urlChangedAfterScrape) {
         next.brand = "";
         next.model = "";
         next.reference = "";
         next.priceText = "";
+        next.expectedResalePrice = "";
         next.scopeOfDelivery = "";
         next.boxIncluded = "";
         next.papersIncluded = "";
@@ -445,6 +485,7 @@ function ListingEditor({
     const url = form.url.trim();
     const listingDate = localDateInputToIso(form.listingDate);
     const alertAfterDays = Number(form.alertAfterDays);
+    const expectedResalePriceCents = parseEuroPriceCents(form.expectedResalePrice);
     if (!isValidChrono24ListingUrl(url)) {
       setFormError("Use a public HTTPS Chrono24 listing URL.");
       return;
@@ -455,6 +496,10 @@ function ListingEditor({
     }
     if (!Number.isInteger(alertAfterDays) || alertAfterDays < 1 || alertAfterDays > 3650) {
       setFormError("Choose an alert threshold between 1 and 3,650 days.");
+      return;
+    }
+    if (form.expectedResalePrice.trim() && expectedResalePriceCents === null) {
+      setFormError("Enter an expected resale price greater than €0, or leave it blank.");
       return;
     }
     try {
@@ -468,6 +513,7 @@ function ListingEditor({
           model: form.model.trim(),
           reference: form.reference.trim(),
           priceText: form.priceText.trim(),
+          expectedResalePriceCents,
           scopeOfDelivery: form.scopeOfDelivery.trim(),
           notes: notes.trim(),
           boxIncluded: form.boxIncluded === "" ? null : form.boxIncluded === "true",
@@ -479,6 +525,7 @@ function ListingEditor({
           model: form.model.trim(),
           reference: form.reference.trim(),
           priceText: form.priceText.trim(),
+          expectedResalePriceCents,
           scopeOfDelivery: form.scopeOfDelivery.trim(),
           boxIncluded: form.boxIncluded === "" ? null : form.boxIncluded === "true",
           papersIncluded: form.papersIncluded === "" ? null : form.papersIncluded === "true",
@@ -488,6 +535,9 @@ function ListingEditor({
           ...(details.model ? { model: details.model } : {}),
           ...(details.reference ? { reference: details.reference } : {}),
           ...(details.priceText ? { priceText: details.priceText } : {}),
+          ...(details.expectedResalePriceCents !== null
+            ? { expectedResalePriceCents: details.expectedResalePriceCents }
+            : {}),
           ...(details.scopeOfDelivery ? { scopeOfDelivery: details.scopeOfDelivery } : {}),
           ...(form.boxIncluded !== "" ? { boxIncluded: details.boxIncluded } : {}),
           ...(form.papersIncluded !== "" ? { papersIncluded: details.papersIncluded } : {}),
@@ -579,7 +629,7 @@ function ListingEditor({
               />
             </label>
             <p className="flex items-start gap-2 text-xs leading-5 text-[#79877e]"><Clock3 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#a17e43]" />Age and alert timing start from this date. Choose an earlier date if the listing was already live.</p>
-            {urlChanged && <p className="rounded-lg border border-[#eadfca] bg-[#faf5e9] px-3 py-2.5 text-xs leading-5 text-[#896b32]">Changing the URL resets the listing date to today and refreshes the captured details. Choose an earlier date if needed.</p>}
+          {urlChanged && <p className="rounded-lg border border-[#eadfca] bg-[#faf5e9] px-3 py-2.5 text-xs leading-5 text-[#896b32]">Changing the URL resets the listing date, captured details, and resale estimate. Choose an earlier date if needed.</p>}
           </section>
 
           <div className="flex items-center gap-2 border-b border-[#e5ebe5] pb-2 text-xs font-semibold uppercase tracking-[.13em] text-[#718077]">
@@ -590,6 +640,37 @@ function ListingEditor({
             <DetailField label="Model" value={form.model} onChange={(value) => update("model", value)} maxLength={300} disabled={isScraping} />
             <DetailField label="Reference" value={form.reference} onChange={(value) => update("reference", value)} maxLength={200} disabled={isScraping} />
             <DetailField label="Price as listed" value={form.priceText} onChange={(value) => update("priceText", value)} placeholder="Keep currency and wording as shown" maxLength={200} disabled={isScraping} />
+            <label className="block space-y-1.5">
+              <span className="text-xs font-semibold tracking-wide text-[#66766d]">Expected resale price (€)</span>
+              <Input
+                type="number"
+                min="0.01"
+                max="21474836.47"
+                step="0.01"
+                value={form.expectedResalePrice}
+                onChange={(event) => update("expectedResalePrice", event.target.value)}
+                disabled={isScraping}
+                placeholder="Your resale estimate"
+                className="border-[#d8e2dc] bg-[#fffefa] text-[#243a31]"
+              />
+            </label>
+          </div>
+          <div className="rounded-xl border border-[#d9e6db] bg-[#f1f6f0] px-4 py-3">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <span className="text-xs font-semibold uppercase tracking-[.1em] text-[#6b7e70]">
+                Max buy · {formatPercent(defaultMarginPercent)}% margin
+              </span>
+              <span className="font-mono text-lg font-semibold text-[#1e5140]">
+                {maxBuyPriceCents !== null
+                  ? formatEuroCents(maxBuyPriceCents)
+                  : expectedResalePriceCents !== null
+                    ? "No available buy price"
+                    : "Add resale estimate"}
+              </span>
+            </div>
+            <p className="mt-1 text-xs leading-5 text-[#718077]">
+              After the configured {formatPercent(chrono24CommissionPercent)}% Chrono24 fee; excludes service, shipping, registration, and VAT.
+            </p>
           </div>
           <label className="block space-y-1.5">
             <span className="text-xs font-semibold tracking-wide text-[#66766d]">Scope of delivery</span>
@@ -796,6 +877,11 @@ export default function Chrono24ListingsPage() {
               const ageDays = getAgeDays(listing.listingDate, now);
               const remaining = listing.alertAfterDays - ageDays;
               const isDue = remaining <= 0;
+              const maxBuyPriceCents = calculateChrono24MaxBuyPriceCents(
+                listing.expectedResalePriceCents,
+                settings.default_margin_rate,
+                settings.chrono24_commission,
+              );
               const itemTitle = [listing.brand, listing.model].filter(Boolean).join(" ") || "Unidentified watch";
               return (
                 <article key={listing.id} className="px-4 py-5 sm:px-6">
@@ -817,7 +903,7 @@ export default function Chrono24ListingsPage() {
                         <span className="hidden h-1 w-1 rounded-full bg-[#a9b4aa] sm:block" />
                         <span>Tracked {formatDate(listing.addedAt)}</span>
                       </div>
-                      <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                      <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
                         <div className="rounded-lg border border-[#e6ebe4] bg-[#f7f8f4] px-3 py-2.5">
                           <div className="text-[10px] font-semibold uppercase tracking-[.12em] text-[#849087]">Tracked age</div>
                           <div className="mt-1 font-mono text-sm font-semibold text-[#294238]">{ageDays} <span className="font-sans text-xs font-normal text-[#77857c]">days</span></div>
@@ -833,6 +919,19 @@ export default function Chrono24ListingsPage() {
                         <div className="rounded-lg border border-[#e6ebe4] bg-[#f7f8f4] px-3 py-2.5">
                           <div className="text-[10px] font-semibold uppercase tracking-[.12em] text-[#849087]">Alert delivery</div>
                           <div className="mt-1 text-sm font-semibold text-[#294238]">{listing.alertedAt ? `Shown ${formatDate(listing.alertedAt)}` : isDue ? "Due · not yet shown" : "Not shown"}</div>
+                        </div>
+                        <div className="rounded-lg border border-[#d9e6db] bg-[#f1f6f0] px-3 py-2.5">
+                          <div className="text-[10px] font-semibold uppercase tracking-[.1em] text-[#6b7e70]">
+                            Max buy · {formatPercent(settings.default_margin_rate)}%
+                          </div>
+                          <div className="mt-1 truncate text-sm font-semibold text-[#1e5140]">
+                            {maxBuyPriceCents !== null ? formatEuroCents(maxBuyPriceCents) : "Add resale estimate"}
+                          </div>
+                          <div className="mt-1 truncate text-[10px] text-[#77857c]">
+                            {listing.expectedResalePriceCents != null
+                              ? `From ${formatEuroCents(listing.expectedResalePriceCents)} resale`
+                              : `After ${formatPercent(settings.chrono24_commission)}% Chrono24 fee`}
+                          </div>
                         </div>
                       </div>
                       <div className="mt-3 grid gap-3 rounded-xl border border-[#e6ebe4] bg-[#fdfdf9] p-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
@@ -898,6 +997,8 @@ export default function Chrono24ListingsPage() {
         onOpenChange={(open) => { setEditorOpen(open); if (!open) setEditing(null); }}
         listing={editing}
         defaultAlertDays={settings.chrono24_listing_default_alert_days}
+        defaultMarginPercent={settings.default_margin_rate}
+        chrono24CommissionPercent={settings.chrono24_commission}
         createMutation={createMutation}
         updateMutation={updateMutation}
       />

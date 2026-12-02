@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   DEFAULT_CHRONO24_LISTING_ALERT_DAYS,
+  calculateChrono24MaxBuyPriceCents,
   chrono24ListingAlertDaysSchema,
   chrono24ListingCreateInputSchema,
   chrono24ListingScrapeResultSchema,
@@ -95,5 +96,26 @@ describe("Chrono24 listing notes", () => {
       scrapeStatus: "success",
       scrapeError: null,
     }).scrapeStatus).toBe("success");
+  });
+});
+
+describe("Chrono24 maximum buy price", () => {
+  it("calculates the highest buy price that preserves the requested margin after commission", () => {
+    expect(calculateChrono24MaxBuyPriceCents(500_000, 12.5, 6.5)).toBe(405_000);
+  });
+
+  it("returns no target without a resale estimate or when the rates leave no purchase budget", () => {
+    expect(calculateChrono24MaxBuyPriceCents(null, 12.5, 6.5)).toBeNull();
+    expect(calculateChrono24MaxBuyPriceCents(500_000, 94, 6.5)).toBeNull();
+    expect(calculateChrono24MaxBuyPriceCents(0, 12.5, 6.5)).toBeNull();
+  });
+
+  it("accepts an optional resale estimate and rejects non-positive values", () => {
+    expect(chrono24ListingCreateInputSchema.parse({
+      url: "https://www.chrono24.com/hublot/big-bang--id47513775.htm",
+      alertAfterDays: 16,
+      expectedResalePriceCents: 650_000,
+    }).expectedResalePriceCents).toBe(650_000);
+    expect(() => chrono24ListingUpdateInputSchema.parse({ expectedResalePriceCents: 0 })).toThrow();
   });
 });

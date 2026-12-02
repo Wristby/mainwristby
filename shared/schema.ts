@@ -54,6 +54,7 @@ export const chrono24Listings = pgTable("chrono24_listings", {
   model: text("model").notNull().default(""),
   reference: text("reference").notNull().default(""),
   priceText: text("price_text").notNull().default(""),
+  expectedResalePriceCents: integer("expected_resale_price_cents"),
   scopeOfDelivery: text("scope_of_delivery").notNull().default(""),
   notes: text("notes").notNull().default(""),
   boxIncluded: boolean("box_included"),
@@ -71,6 +72,7 @@ export const chrono24Listings = pgTable("chrono24_listings", {
   index("chrono24_listings_listing_date_idx").on(table.listingDate),
   index("chrono24_listings_alerted_at_idx").on(table.alertedAt),
   check("chrono24_listings_alert_after_days_check", sql`${table.alertAfterDays} BETWEEN 1 AND 3650`),
+  check("chrono24_listings_expected_resale_price_check", sql`${table.expectedResalePriceCents} IS NULL OR ${table.expectedResalePriceCents} > 0`),
   check("chrono24_listings_scrape_status_check", sql`${table.scrapeStatus} IN ('success', 'partial', 'failed', 'manual')`),
 ]);
 export type Chrono24Listing = typeof chrono24Listings.$inferSelect;

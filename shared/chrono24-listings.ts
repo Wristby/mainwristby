@@ -22,6 +22,24 @@ export const chrono24ListingScrapeResultSchema = z.object({
   scrapeError: z.string().max(1000).nullable(),
 });
 
+export function calculateChrono24MaxBuyPriceCents(
+  expectedResalePriceCents: number | null | undefined,
+  targetMarginPercent: number,
+  chrono24CommissionPercent: number,
+): number | null {
+  if (!Number.isSafeInteger(expectedResalePriceCents) || !expectedResalePriceCents || expectedResalePriceCents < 1) {
+    return null;
+  }
+  if (!Number.isFinite(targetMarginPercent) || targetMarginPercent < 0 || targetMarginPercent >= 100) {
+    return null;
+  }
+  if (!Number.isFinite(chrono24CommissionPercent) || chrono24CommissionPercent < 0) return null;
+
+  const remainingRate = 1 - (targetMarginPercent + chrono24CommissionPercent) / 100;
+  if (remainingRate <= 0) return null;
+  return Math.floor(expectedResalePriceCents * remainingRate);
+}
+
 export const chrono24ListingCreateInputSchema = z.object({
   url: z.string().trim().min(1).max(2000),
   listingDate: z.string().datetime({ offset: true }).optional(),
@@ -30,6 +48,7 @@ export const chrono24ListingCreateInputSchema = z.object({
   model: listingText(300).optional(),
   reference: listingText(200).optional(),
   priceText: listingText(200).optional(),
+  expectedResalePriceCents: z.number().int().positive().max(2_147_483_647).nullable().optional(),
   scopeOfDelivery: listingText(1000).optional(),
   boxIncluded: z.boolean().nullable().optional(),
   papersIncluded: z.boolean().nullable().optional(),
@@ -49,6 +68,7 @@ export const chrono24ListingUpdateInputSchema = z.object({
   model: listingText(300).optional(),
   reference: listingText(200).optional(),
   priceText: listingText(200).optional(),
+  expectedResalePriceCents: z.number().int().positive().max(2_147_483_647).nullable().optional(),
   scopeOfDelivery: listingText(1000).optional(),
   notes: listingText(4000).optional(),
   boxIncluded: z.boolean().nullable().optional(),

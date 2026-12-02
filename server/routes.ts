@@ -271,6 +271,7 @@ export async function registerRoutes(
         model: input.model ?? scraped.model,
         reference: input.reference ?? scraped.reference,
         priceText: input.priceText ?? scraped.priceText,
+        expectedResalePriceCents: input.expectedResalePriceCents ?? null,
         scopeOfDelivery: input.scopeOfDelivery ?? scraped.scopeOfDelivery,
         boxIncluded: input.boxIncluded === undefined ? scraped.boxIncluded : input.boxIncluded,
         papersIncluded: input.papersIncluded === undefined ? scraped.papersIncluded : input.papersIncluded,
@@ -322,6 +323,7 @@ export async function registerRoutes(
           listingDate: input.listingDate ? new Date(input.listingDate) : new Date(),
           alertAfterDays: input.alertAfterDays ?? current.alertAfterDays,
           notes: input.notes ?? current.notes,
+          expectedResalePriceCents: input.expectedResalePriceCents ?? null,
           addedAt: new Date(),
           alertedAt: null,
         };
