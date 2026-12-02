@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import type { Chrono24Listing } from "@shared/schema";
 import type { Chrono24ListingScrapeResult } from "@shared/chrono24-listings";
+import { chrono24ListingScrapeResultSchema } from "@shared/chrono24-listings";
 import {
   useChrono24Listings,
   useCreateChrono24Listing,
@@ -149,6 +150,61 @@ function isValidChrono24ListingUrl(value: string) {
   }
 }
 
+function isChrono24MessageOrigin(origin: string) {
+  try {
+    const host = new URL(origin).hostname.toLowerCase();
+    return host === "chrono24.com" || host.endsWith(".chrono24.com");
+  } catch {
+    return false;
+  }
+}
+
+function requestBrowserListingScrape(
+  listingUrl: string,
+  timeoutMs = 15_000,
+): Promise<Chrono24ListingScrapeResult | null> {
+  return new Promise((resolve) => {
+    const requestId = crypto.randomUUID();
+    const targetUrl = new URL(listingUrl);
+    targetUrl.hash = new URLSearchParams({ wristby_import: requestId }).toString();
+
+    let listingWindow: WindowProxy | null = null;
+    let timeoutId: number | undefined;
+    const finish = (result: Chrono24ListingScrapeResult | null) => {
+      window.removeEventListener("message", handleMessage);
+      if (timeoutId !== undefined) window.clearTimeout(timeoutId);
+      resolve(result);
+    };
+    const handleMessage = (event: MessageEvent<unknown>) => {
+      if (!isChrono24MessageOrigin(event.origin) || event.source !== listingWindow) return;
+      if (!event.data || typeof event.data !== "object") return;
+
+      const message = event.data as {
+        source?: unknown;
+        type?: unknown;
+        requestId?: unknown;
+        result?: unknown;
+      };
+      if (
+        message.source !== "wristby-sniper"
+        || message.type !== "chrono24-listing-import"
+        || message.requestId !== requestId
+      ) return;
+
+      const parsed = chrono24ListingScrapeResultSchema.safeParse(message.result);
+      finish(parsed.success ? parsed.data : null);
+    };
+
+    window.addEventListener("message", handleMessage);
+    listingWindow = window.open(targetUrl.toString(), "_blank");
+    if (!listingWindow) {
+      finish(null);
+      return;
+    }
+    timeoutId = window.setTimeout(() => finish(null), timeoutMs);
+  });
+}
+
 function DetailField({
   label,
   value,
@@ -264,12 +320,13 @@ function ListingEditor({
   const [scrapeAttempt, setScrapeAttempt] = useState<Pick<Chrono24ListingScrapeResult, "scrapeStatus" | "scrapeError"> | null>(null);
   const [scrapeFeedback, setScrapeFeedback] = useState<{ kind: "success" | "warning" | "error"; message: string } | null>(null);
   const [manualDetailsEdited, setManualDetailsEdited] = useState(false);
+  const [isBrowserScraping, setIsBrowserScraping] = useState(false);
   const scrapeMutation = useScrapeChrono24Listing();
   const isEditing = !!listing;
   const urlChanged = !!listing && form.url.trim() !== listing.url;
   const notes = form.notes ?? "";
   const isSaving = createMutation.isPending || updateMutation.isPending;
-  const isScraping = scrapeMutation.isPending;
+  const isScraping = isBrowserScraping || scrapeMutation.isPending;
 
   useEffect(() => {
     setForm(listing ? listingForm(listing) : emptyForm(defaultAlertDays));
@@ -321,8 +378,20 @@ function ListingEditor({
 
     setFormError("");
     setScrapeFeedback(null);
+    setIsBrowserScraping(true);
     try {
-      const result = await scrapeMutation.mutateAsync(url);
+      setScrapeFeedback({
+        kind: "warning",
+        message: "Opening the listing in a new tab. The browser extension will send the details back here.",
+      });
+      let result = await requestBrowserListingScrape(url);
+      if (!result) {
+        setScrapeFeedback({
+          kind: "warning",
+          message: "The browser extension did not respond. Trying the standard listing fetch instead.",
+        });
+        result = await scrapeMutation.mutateAsync(url);
+      }
       const currentDetails = {
         brand: form.brand.trim(),
         model: form.model.trim(),
@@ -366,6 +435,8 @@ function ListingEditor({
       const message = errorMessage(error);
       setScrapeAttempt({ scrapeStatus: "failed", scrapeError: message });
       setScrapeFeedback({ kind: "error", message });
+    } finally {
+      setIsBrowserScraping(false);
     }
   };
 
@@ -468,6 +539,9 @@ function ListingEditor({
                       {isScraping ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
                       {isScraping ? "Fetching details…" : "Fetch details"}
                     </Button>
+                    <p className="text-xs leading-5 text-[#849087]">
+                      Opens the listing visibly; the extension fills these fields here.
+                    </p>
                     {scrapeFeedback && (
                       <p
                         role="status"

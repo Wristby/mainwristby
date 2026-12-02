@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Wristby Sniper</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <div class="header">
+    <div class="logo">
+      <span class="logo-icon">⌚</span>
+      <span class="logo-text">Wristby Sniper</span>
+    </div>
+  </div>
+
+  <!-- Current Listing Info -->
+  <section class="card" id="listing-section">
+    <div class="section-title">Current Listing</div>
+    <div id="not-on-listing" class="muted-msg">Navigate to a Chrono24 watch listing to see details.</div>
+    <div id="listing-data" class="hidden">
+      <div class="data-row">
+        <span class="label">Ref #</span>
+        <span class="value" id="ref-number">—</span>
+      </div>
+      <div class="data-row">
+        <span class="label">Price</span>
+        <span class="value" id="listing-price">—</span>
+      </div>
+      <div class="data-row">
+        <span class="label">Box / Papers</span>
+        <span class="value" id="scope-of-delivery">—</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- Search Results Quick Comp -->
+  <section class="card hidden" id="search-results-section">
+    <div class="section-title">Listings on This Page</div>
+    <div id="search-results-list"></div>
+    <div id="search-results-empty" class="muted-msg hidden">No listing cards found on this page.</div>
+  </section>
+
+  <!-- Market Comp Engine -->
+  <section class="card" id="comp-section">
+    <div class="section-title">Market Comps</div>
+    <div class="ref-input-row">
+      <label class="ref-input-label" for="manual-ref-input">Ref #</label>
+      <input type="text" id="manual-ref-input" class="ref-input" placeholder="e.g. 126610LN" maxlength="40" autocomplete="off" spellcheck="false" />
+    </div>
+    <div class="comp-buttons">
+      <button class="btn btn-primary" id="btn-global" disabled>Find Global Floor</button>
+      <button class="btn btn-secondary" id="btn-eu" disabled>Find EU Floor</button>
+    </div>
+    <div class="threshold-row">
+      <label class="threshold-label" for="threshold-input">Good deal up to</label>
+      <input type="number" id="threshold-input" class="threshold-input" min="0" max="100" step="1" value="10" />
+      <span class="threshold-unit">% above floor</span>
+    </div>
+
+    <!-- Global Result -->
+    <div id="global-result" class="comp-result hidden">
+      <div class="comp-label">Global Floor</div>
+      <div class="data-row">
+        <span class="label">Price</span>
+        <span class="value" id="global-price">—</span>
+      </div>
+      <div class="data-row">
+        <span class="label">Box / Papers</span>
+        <span class="value" id="global-scope">—</span>
+      </div>
+      <div id="global-delta" class="price-delta hidden"></div>
+      <div id="global-target" class="target-buy-row hidden"></div>
+      <a class="comp-link" id="global-link" href="#" target="_blank">View listing →</a>
+    </div>
+
+    <!-- EU Result -->
+    <div id="eu-result" class="comp-result hidden">
+      <div class="comp-label">EU Floor</div>
+      <div class="data-row">
+        <span class="label">Price</span>
+        <span class="value" id="eu-price">—</span>
+      </div>
+      <div class="data-row">
+        <span class="label">Box / Papers</span>
+        <span class="value" id="eu-scope">—</span>
+      </div>
+      <div id="eu-delta" class="price-delta hidden"></div>
+      <div id="eu-target" class="target-buy-row hidden"></div>
+      <a class="comp-link" id="eu-link" href="#" target="_blank">View listing →</a>
+    </div>
+
+    <!-- Loader -->
+    <div id="comp-loader" class="loader hidden">
+      <div class="spinner"></div>
+      <span id="loader-msg">Fetching market data…</span>
+    </div>
+
+    <!-- Error -->
+    <div id="comp-error" class="error-msg hidden"></div>
+  </section>
+
+  <!-- Settings -->
+  <section class="card" id="settings-section">
+    <div class="section-title">Settings</div>
+    <div class="settings-row">
+      <label class="settings-label" for="margin-input">Target Margin</label>
+      <input type="number" id="margin-input" class="settings-num-input" min="0" max="100" step="0.5" value="15" />
+      <span class="settings-unit">%</span>
+    </div>
+    <div class="settings-row">
+      <label class="settings-label" for="shipping-select">Shipping Cost</label>
+      <select id="shipping-select" class="settings-select">
+        <option value="0">0</option>
+        <option value="20">20</option>
+        <option value="50">50</option>
+        <option value="75">75</option>
+        <option value="100">100</option>
+        <option value="150">150</option>
+        <option value="200">200</option>
+        <option value="300">300</option>
+        <option value="500">500</option>
+        <option value="custom">Other…</option>
+      </select>
+      <input type="number" id="shipping-custom" class="settings-num-input shipping-custom-input hidden" min="0" step="1" placeholder="e.g. 35" />
+      <span class="settings-unit">in listing currency</span>
+    </div>
+  </section>
+
+  <!-- Canned Messages -->
+  <section class="card" id="messages-section">
+    <div class="section-title-row">
+      <span class="section-title">Canned Messages</span>
+      <button class="btn-icon" id="btn-add-msg" title="Add message">＋</button>
+    </div>
+
+    <div id="messages-list"></div>
+
+    <!-- Add / Edit Form -->
+    <div id="msg-form" class="msg-form hidden">
+      <input type="text" id="msg-label" placeholder="Label (e.g. Cash Offer)" maxlength="60" />
+      <textarea id="msg-body" placeholder="Message text…" rows="4" maxlength="2000"></textarea>
+      <div class="form-actions">
+        <button class="btn btn-primary btn-sm" id="btn-save-msg">Save</button>
+        <button class="btn btn-ghost btn-sm" id="btn-cancel-msg">Cancel</button>
+      </div>
+    </div>
+
+    <div id="no-messages" class="muted-msg hidden">No messages yet. Click ＋ to add one.</div>
+  </section>
+
+  <script src="popup.js"></script>
+</body>
+</html>
