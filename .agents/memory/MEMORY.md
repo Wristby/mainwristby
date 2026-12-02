@@ -21,3 +21,4 @@
 - [Timegrapher timing scope](timegrapher-timing-scope.md) — the user wants a private, local timing integration for personal use, not distribution
 - [Chrono24 browser import](chrono24-browser-import.md) — Fetch should open the supplied listing visibly and use its page DOM to fill editable tracking fields
 - [Chrono24 max-buy scope](chrono24-max-buy-scope.md) — resale estimates and max-buy calculations stay inside the listing tracker, using existing margin and fee settings read-only
+- [Chrono24 inclusion display](chrono24-inclusion-display.md) — show box and papers as compact status selectors, not a large scope-of-delivery text field
