@@ -4,6 +4,7 @@ import { queryClient, apiJson } from "@/lib/queryClient";
 import { refreshData } from "@/lib/refresh-data";
 import { DEFAULT_WARRANTY_MONTHS, normalizeWarrantyMonths } from "@shared/warranty";
 import { DEFAULT_LISTING_TITLE_PROMPT } from "@shared/ai-prompts";
+import { DEFAULT_CHRONO24_LISTING_ALERT_DAYS } from "@shared/chrono24-listings";
 
 export type QuickEstimatePlatformFee = {
   id: string;
@@ -22,6 +23,7 @@ export interface AppSettings {
   default_margin_rate: number;
   monthly_profit_goal: number;
   aging_threshold_days: number;
+  chrono24_listing_default_alert_days: number;
   default_warranty_months: number;
   watch_brands: string[];
   sales_platforms: string[];
@@ -51,6 +53,7 @@ const DEFAULTS: AppSettings = {
   default_margin_rate: 12.5,
   monthly_profit_goal: 200000,
   aging_threshold_days: 60,
+  chrono24_listing_default_alert_days: DEFAULT_CHRONO24_LISTING_ALERT_DAYS,
   default_warranty_months: DEFAULT_WARRANTY_MONTHS,
   watch_brands: [
     "Audemars Piguet", "Bell and Ross", "Blancpain", "Breguet", "Breitling",

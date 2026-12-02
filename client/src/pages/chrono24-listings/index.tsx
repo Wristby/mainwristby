@@ -25,6 +25,7 @@ import {
   useDeleteChrono24Listing,
   useUpdateChrono24Listing,
 } from "@/hooks/use-chrono24-listings";
+import { useSettings } from "@/hooks/use-settings";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -48,6 +49,7 @@ import {
 
 type ListingForm = {
   url: string;
+  listingDate: string;
   alertAfterDays: string;
   brand: string;
   model: string;
@@ -59,9 +61,30 @@ type ListingForm = {
   papersIncluded: string;
 };
 
-const emptyForm = (): ListingForm => ({
+function dateInputValue(value: Date) {
+  const year = value.getFullYear();
+  const month = String(value.getMonth() + 1).padStart(2, "0");
+  const day = String(value.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+function localDateInputToIso(value: string): string | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!match) return null;
+  const [, year, month, day] = match;
+  const date = new Date(Number(year), Number(month) - 1, Number(day));
+  if (
+    date.getFullYear() !== Number(year)
+    || date.getMonth() !== Number(month) - 1
+    || date.getDate() !== Number(day)
+  ) return null;
+  return date.toISOString();
+}
+
+const emptyForm = (defaultAlertDays: number): ListingForm => ({
   url: "",
-  alertAfterDays: "30",
+  listingDate: dateInputValue(new Date()),
+  alertAfterDays: String(defaultAlertDays),
   brand: "",
   model: "",
   reference: "",
@@ -75,6 +98,9 @@ const emptyForm = (): ListingForm => ({
 function listingForm(listing: Chrono24Listing): ListingForm {
   return {
     url: listing.url,
+    listingDate: dateValue(listing.listingDate)
+      ? dateInputValue(dateValue(listing.listingDate)!)
+      : dateInputValue(new Date()),
     alertAfterDays: String(listing.alertAfterDays),
     brand: listing.brand ?? "",
     model: listing.model ?? "",
@@ -92,8 +118,8 @@ function dateValue(value: Date | string) {
   return Number.isNaN(date.getTime()) ? null : date;
 }
 
-function getAgeDays(addedAt: Date | string, now: Date) {
-  const start = dateValue(addedAt);
+function getAgeDays(listingDate: Date | string, now: Date) {
+  const start = dateValue(listingDate);
   return start ? Math.max(0, Math.floor((now.getTime() - start.getTime()) / 86_400_000)) : 0;
 }
 
@@ -203,16 +229,18 @@ function ListingEditor({
   open,
   onOpenChange,
   listing,
+  defaultAlertDays,
   createMutation,
   updateMutation,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   listing: Chrono24Listing | null;
+  defaultAlertDays: number;
   createMutation: ReturnType<typeof useCreateChrono24Listing>;
   updateMutation: ReturnType<typeof useUpdateChrono24Listing>;
 }) {
-  const [form, setForm] = useState<ListingForm>(emptyForm);
+  const [form, setForm] = useState<ListingForm>(() => emptyForm(defaultAlertDays));
   const [formError, setFormError] = useState("");
   const isEditing = !!listing;
   const urlChanged = !!listing && form.url.trim() !== listing.url;
@@ -220,18 +248,25 @@ function ListingEditor({
   const isSaving = createMutation.isPending || updateMutation.isPending;
 
   useEffect(() => {
-    setForm(listing ? listingForm(listing) : emptyForm());
+    setForm(listing ? listingForm(listing) : emptyForm(defaultAlertDays));
     setFormError("");
   }, [listing, open]);
 
   const update = <K extends keyof ListingForm>(key: K, value: ListingForm[K]) => {
-    setForm((previous) => ({ ...previous, [key]: value }));
+    setForm((previous) => {
+      const next = { ...previous, [key]: value };
+      if (key === "url" && listing && String(value).trim() !== listing.url) {
+        next.listingDate = dateInputValue(new Date());
+      }
+      return next;
+    });
     setFormError("");
   };
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const url = form.url.trim();
+    const listingDate = localDateInputToIso(form.listingDate);
     const alertAfterDays = Number(form.alertAfterDays);
     let parsedUrl: URL;
     try {
@@ -248,6 +283,10 @@ function ListingEditor({
       setFormError("Use a public HTTPS Chrono24 listing URL.");
       return;
     }
+    if (!listingDate) {
+      setFormError("Choose the date this listing went live.");
+      return;
+    }
     if (!Number.isInteger(alertAfterDays) || alertAfterDays < 1 || alertAfterDays > 3650) {
       setFormError("Choose an alert threshold between 1 and 3,650 days.");
       return;
@@ -257,6 +296,7 @@ function ListingEditor({
         await updateMutation.mutateAsync({
           id: listing.id,
           url,
+          listingDate,
           alertAfterDays,
           brand: form.brand.trim(),
           model: form.model.trim(),
@@ -268,7 +308,7 @@ function ListingEditor({
           papersIncluded: form.papersIncluded === "" ? null : form.papersIncluded === "true",
         });
       } else {
-        await createMutation.mutateAsync({ url, alertAfterDays, notes: notes.trim() });
+        await createMutation.mutateAsync({ url, listingDate, alertAfterDays, notes: notes.trim() });
       }
       onOpenChange(false);
     } catch (error) {
@@ -287,7 +327,7 @@ function ListingEditor({
           <DialogDescription className="max-w-xl leading-5 text-[#718077]">
             {isEditing
               ? "Review captured information and correct any value from the public listing."
-              : "The age clock starts when you save this URL. Set a threshold for this listing only."}
+              : "Choose when the listing first went live. Set an alert threshold for this listing only."}
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} className="space-y-5">
@@ -302,8 +342,19 @@ function ListingEditor({
                 </div>
               </label>
             </div>
-            <p className="flex items-start gap-2 text-xs leading-5 text-[#79877e]"><Clock3 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#a17e43]" />Age is measured from the date you add the URL, not the marketplace’s original publish date.</p>
-            {urlChanged && <p className="rounded-lg border border-[#eadfca] bg-[#faf5e9] px-3 py-2.5 text-xs leading-5 text-[#896b32]">Changing the URL restarts the age clock and refreshes the captured details. Save the new URL first, then edit details if needed.</p>}
+            <label className="block max-w-xs space-y-1.5">
+              <span className="text-xs font-semibold tracking-wide text-[#66766d]">Listing date</span>
+              <Input
+                type="date"
+                required
+                max={dateInputValue(new Date())}
+                value={form.listingDate}
+                onChange={(event) => update("listingDate", event.target.value)}
+                className="border-[#d8e2dc] bg-[#fffefa] text-[#243a31]"
+              />
+            </label>
+            <p className="flex items-start gap-2 text-xs leading-5 text-[#79877e]"><Clock3 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#a17e43]" />Age and alert timing start from this date. Choose an earlier date if the listing was already live.</p>
+            {urlChanged && <p className="rounded-lg border border-[#eadfca] bg-[#faf5e9] px-3 py-2.5 text-xs leading-5 text-[#896b32]">Changing the URL resets the listing date to today and refreshes the captured details. Choose an earlier date if needed.</p>}
           </section>
 
           {isEditing && (
@@ -369,6 +420,7 @@ function ListingEditor({
 
 export default function Chrono24ListingsPage() {
   const listingsQuery = useChrono24Listings();
+  const { settings, isLoading: settingsLoading } = useSettings();
   const createMutation = useCreateChrono24Listing();
   const updateMutation = useUpdateChrono24Listing();
   const deleteMutation = useDeleteChrono24Listing();
@@ -392,15 +444,15 @@ export default function Chrono24ListingsPage() {
       listing.brand, listing.model, listing.reference, listing.priceText, listing.url,
     ].some((value) => value?.toLocaleLowerCase().includes(term)));
     return [...matches].sort((a, b) => {
-      if (sortBy === "age") return getAgeDays(b.addedAt, now) - getAgeDays(a.addedAt, now);
+      if (sortBy === "age") return getAgeDays(b.listingDate, now) - getAgeDays(a.listingDate, now);
       if (sortBy === "recent") return (dateValue(b.addedAt)?.getTime() ?? 0) - (dateValue(a.addedAt)?.getTime() ?? 0);
-      const dueA = a.alertAfterDays - getAgeDays(a.addedAt, now);
-      const dueB = b.alertAfterDays - getAgeDays(b.addedAt, now);
+      const dueA = a.alertAfterDays - getAgeDays(a.listingDate, now);
+      const dueB = b.alertAfterDays - getAgeDays(b.listingDate, now);
       return dueA - dueB;
     });
   }, [listings, now, search, sortBy]);
 
-  const dueCount = listings.filter((listing) => getAgeDays(listing.addedAt, now) >= listing.alertAfterDays).length;
+  const dueCount = listings.filter((listing) => getAgeDays(listing.listingDate, now) >= listing.alertAfterDays).length;
   const alertedCount = listings.filter((listing) => !!listing.alertedAt).length;
   const attentionCount = listings.filter((listing) => listing.scrapeStatus !== "success").length;
 
@@ -456,7 +508,7 @@ export default function Chrono24ListingsPage() {
             Keep public listings close at hand for negotiation. Each reference has its own age threshold and stays outside inventory accounting.
           </p>
         </div>
-        <Button type="button" onClick={openCreate} className="shrink-0 bg-[#173c32] text-white hover:bg-[#245444]">
+        <Button type="button" onClick={openCreate} disabled={settingsLoading} className="shrink-0 bg-[#173c32] text-white hover:bg-[#245444]">
           <Plus className="h-4 w-4" /> Track a listing
         </Button>
       </header>
@@ -483,7 +535,7 @@ export default function Chrono24ListingsPage() {
         <div className="flex flex-col gap-4 border-b border-[#e5ebe5] px-4 py-4 sm:px-6 sm:py-5 lg:flex-row lg:items-center lg:justify-between">
           <div>
             <h2 className="text-lg font-semibold text-[#183d33]">Saved listing references</h2>
-            <p className="mt-1 text-sm text-[#75847a]">Age begins on the date each URL is added.</p>
+            <p className="mt-1 text-sm text-[#75847a]">Age and alerts use the listing date you choose.</p>
           </div>
           <div className="flex flex-col gap-2 sm:flex-row">
             <label className="relative min-w-0 sm:min-w-56">
@@ -506,8 +558,8 @@ export default function Chrono24ListingsPage() {
           <div className="px-6 py-14 text-center sm:py-16">
             <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl border border-[#dbe5dc] bg-[#f0f4ef] text-[#4e7863]"><Watch className="h-6 w-6" /></div>
             <h3 className="mt-4 font-semibold text-[#294238]">No listing references yet</h3>
-            <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-[#718077]">Save a public Chrono24 URL to start its age clock and keep its asking details ready for a conversation.</p>
-            <Button type="button" onClick={openCreate} className="mt-5 bg-[#173c32] text-white hover:bg-[#245444]"><Plus className="h-4 w-4" /> Track your first listing</Button>
+            <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-[#718077]">Save a public Chrono24 URL and the date it first went live to track its age and keep asking details ready for a conversation.</p>
+            <Button type="button" onClick={openCreate} disabled={settingsLoading} className="mt-5 bg-[#173c32] text-white hover:bg-[#245444]"><Plus className="h-4 w-4" /> Track your first listing</Button>
           </div>
         ) : filteredListings.length === 0 ? (
           <div className="px-6 py-14 text-center">
@@ -519,7 +571,7 @@ export default function Chrono24ListingsPage() {
         ) : (
           <div className="divide-y divide-[#e8ede7]">
             {filteredListings.map((listing) => {
-              const ageDays = getAgeDays(listing.addedAt, now);
+              const ageDays = getAgeDays(listing.listingDate, now);
               const remaining = listing.alertAfterDays - ageDays;
               const isDue = remaining <= 0;
               const itemTitle = [listing.brand, listing.model].filter(Boolean).join(" ") || "Unidentified watch";
@@ -539,7 +591,9 @@ export default function Chrono24ListingsPage() {
                       <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#7b887f]">
                         {listing.reference && <span className="font-mono">Ref. {listing.reference}</span>}
                         {listing.reference && <span className="hidden h-1 w-1 rounded-full bg-[#a9b4aa] sm:block" />}
-                        <span>Added {formatDate(listing.addedAt)}</span>
+                        <span>Listing date {formatDate(listing.listingDate)}</span>
+                        <span className="hidden h-1 w-1 rounded-full bg-[#a9b4aa] sm:block" />
+                        <span>Tracked {formatDate(listing.addedAt)}</span>
                       </div>
                       <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
                         <div className="rounded-lg border border-[#e6ebe4] bg-[#f7f8f4] px-3 py-2.5">
@@ -621,6 +675,7 @@ export default function Chrono24ListingsPage() {
         open={editorOpen}
         onOpenChange={(open) => { setEditorOpen(open); if (!open) setEditing(null); }}
         listing={editing}
+        defaultAlertDays={settings.chrono24_listing_default_alert_days}
         createMutation={createMutation}
         updateMutation={updateMutation}
       />

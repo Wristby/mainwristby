@@ -784,6 +784,25 @@ export default function Admin() {
           />
         </CollapsibleSection>
 
+        <CollapsibleSection title="Chrono24 Listing Tracker" icon={Clock}>
+          <div className="max-w-xl space-y-2">
+            <NumberSetting
+              label="Default alert for new listings"
+              value={settings.chrono24_listing_default_alert_days}
+              onSave={(v) => saveSetting("chrono24_listing_default_alert_days", v)}
+              suffix="days"
+              step={1}
+              min={1}
+              max={3650}
+              integer
+              testId="chrono24-listing-default-alert-days"
+            />
+            <p className="text-xs leading-5 text-slate-500">
+              New listing references start with this alert age. You can choose a different threshold and listing date for each reference.
+            </p>
+          </div>
+        </CollapsibleSection>
+
         <CollapsibleSection title="Dropdown Lists" icon={List}>
           <div className="space-y-6">
             <EditableList
@@ -926,13 +945,16 @@ export default function Admin() {
   );
 }
 
-function NumberSetting({ label, value, onSave, prefix, suffix, step = 1, testId }: {
+function NumberSetting({ label, value, onSave, prefix, suffix, step = 1, min, max, integer = false, testId }: {
   label: string;
   value: number;
   onSave: (value: number) => void;
   prefix?: string;
   suffix?: string;
   step?: number;
+  min?: number;
+  max?: number;
+  integer?: boolean;
   testId: string;
 }) {
   const [editing, setEditing] = useState(false);
@@ -944,7 +966,12 @@ function NumberSetting({ label, value, onSave, prefix, suffix, step = 1, testId 
 
   const handleSave = () => {
     const parsed = parseFloat(inputValue);
-    if (!isNaN(parsed) && parsed >= 0) {
+    if (
+      Number.isFinite(parsed)
+      && parsed >= (min ?? 0)
+      && (max === undefined || parsed <= max)
+      && (!integer || Number.isInteger(parsed))
+    ) {
       onSave(parsed);
       setEditing(false);
     }
@@ -977,6 +1004,8 @@ function NumberSetting({ label, value, onSave, prefix, suffix, step = 1, testId 
           value={inputValue}
           onChange={(e) => setInputValue(e.target.value)}
           step={step}
+          min={min}
+          max={max}
           className="bg-white border-slate-200"
           autoFocus
           data-testid={`input-${testId}`}

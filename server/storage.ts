@@ -350,7 +350,7 @@ export class DatabaseStorage implements IStorage {
     const unalerted = await db.select().from(chrono24Listings)
       .where(isNull(chrono24Listings.alertedAt));
     const due = unalerted.filter((listing) =>
-      isChrono24ListingAlertDue(listing.addedAt, listing.alertAfterDays, now),
+      isChrono24ListingAlertDue(listing.listingDate, listing.alertAfterDays, now),
     );
     const claimed: Chrono24Listing[] = [];
     for (const listing of due) {

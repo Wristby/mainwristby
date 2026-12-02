@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  DEFAULT_CHRONO24_LISTING_ALERT_DAYS,
+  chrono24ListingAlertDaysSchema,
   chrono24ListingCreateInputSchema,
   chrono24ListingUpdateInputSchema,
   getChrono24ListingAgeDays,
@@ -7,21 +9,37 @@ import {
 } from "./chrono24-listings";
 
 describe("Chrono24 listing age", () => {
-  const addedAt = new Date("2026-01-01T12:00:00.000Z");
+  const listingDate = new Date("2026-01-01T12:00:00.000Z");
 
-  it("counts completed 24-hour days since the listing was added", () => {
-    expect(getChrono24ListingAgeDays(addedAt, new Date("2026-01-31T11:59:59.999Z"))).toBe(29);
-    expect(getChrono24ListingAgeDays(addedAt, new Date("2026-01-31T12:00:00.000Z"))).toBe(30);
+  it("counts completed 24-hour days since the listing date", () => {
+    expect(getChrono24ListingAgeDays(listingDate, new Date("2026-01-31T11:59:59.999Z"))).toBe(29);
+    expect(getChrono24ListingAgeDays(listingDate, new Date("2026-01-31T12:00:00.000Z"))).toBe(30);
   });
 
   it("becomes due at the exact per-listing threshold and not before", () => {
-    expect(isChrono24ListingAlertDue(addedAt, 30, new Date("2026-01-31T11:59:59.999Z"))).toBe(false);
-    expect(isChrono24ListingAlertDue(addedAt, 30, new Date("2026-01-31T12:00:00.000Z"))).toBe(true);
+    expect(isChrono24ListingAlertDue(listingDate, 30, new Date("2026-01-31T11:59:59.999Z"))).toBe(false);
+    expect(isChrono24ListingAlertDue(listingDate, 30, new Date("2026-01-31T12:00:00.000Z"))).toBe(true);
   });
 
-  it("does not count a future added date as elapsed time", () => {
-    expect(getChrono24ListingAgeDays(addedAt, new Date("2025-12-31T12:00:00.000Z"))).toBe(0);
-    expect(isChrono24ListingAlertDue(addedAt, 1, new Date("2025-12-31T12:00:00.000Z"))).toBe(false);
+  it("does not count a future listing date as elapsed time", () => {
+    expect(getChrono24ListingAgeDays(listingDate, new Date("2025-12-31T12:00:00.000Z"))).toBe(0);
+    expect(isChrono24ListingAlertDue(listingDate, 1, new Date("2025-12-31T12:00:00.000Z"))).toBe(false);
+  });
+
+  it("uses a selected historical date for the age threshold", () => {
+    expect(getChrono24ListingAgeDays("2025-12-01T00:00:00.000Z", new Date("2025-12-17T12:00:00.000Z"))).toBe(16);
+    expect(isChrono24ListingAlertDue("2025-12-01T00:00:00.000Z", 16, new Date("2025-12-17T12:00:00.000Z"))).toBe(true);
+  });
+
+  it("keeps the new-listing default at 16 days", () => {
+    expect(DEFAULT_CHRONO24_LISTING_ALERT_DAYS).toBe(16);
+  });
+
+  it("accepts only whole-day alert thresholds within the supported range", () => {
+    expect(chrono24ListingAlertDaysSchema.parse(16)).toBe(16);
+    expect(chrono24ListingAlertDaysSchema.safeParse(0).success).toBe(false);
+    expect(chrono24ListingAlertDaysSchema.safeParse(1.5).success).toBe(false);
+    expect(chrono24ListingAlertDaysSchema.safeParse(3651).success).toBe(false);
   });
 });
 
@@ -29,9 +47,11 @@ describe("Chrono24 listing notes", () => {
   it("defaults new listing notes to an empty string and trims saved text", () => {
     const created = chrono24ListingCreateInputSchema.parse({
       url: "https://www.chrono24.com/hublot/big-bang--id47513775.htm",
+      listingDate: "2026-01-01T00:00:00.000Z",
       alertAfterDays: 30,
     });
     expect(created.notes).toBe("");
+    expect(created.listingDate).toBe("2026-01-01T00:00:00.000Z");
     expect(chrono24ListingUpdateInputSchema.parse({ notes: "  Call the seller next week  " }).notes)
       .toBe("Call the seller next week");
   });

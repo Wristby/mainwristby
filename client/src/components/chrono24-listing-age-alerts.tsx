@@ -26,10 +26,10 @@ export function Chrono24ListingAgeAlerts() {
       const watchName = [listing.brand, listing.model, listing.reference]
         .filter(Boolean)
         .join(" ") || "A Chrono24 listing";
-      const ageDays = getChrono24ListingAgeDays(listing.addedAt);
+      const ageDays = getChrono24ListingAgeDays(listing.listingDate);
       toast({
         title: "Chrono24 listing age reminder",
-        description: `${watchName} has been tracked for ${ageDays} days; its ${listing.alertAfterDays}-day reminder is due.`,
+        description: `${watchName} has been listed for ${ageDays} days; its ${listing.alertAfterDays}-day reminder is due.`,
         action: (
           <ToastAction altText="Open listing tracker" onClick={() => navigate("/chrono24-listings")}>
             View tracker

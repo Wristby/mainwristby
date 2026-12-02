@@ -48,6 +48,7 @@ export const chrono24Listings = pgTable("chrono24_listings", {
   id: serial("id").primaryKey(),
   url: text("url").notNull(),
   addedAt: timestamp("added_at", { withTimezone: true }).defaultNow().notNull(),
+  listingDate: timestamp("listing_date", { withTimezone: true }).defaultNow().notNull(),
   alertAfterDays: integer("alert_after_days").notNull(),
   brand: text("brand").notNull().default(""),
   model: text("model").notNull().default(""),
@@ -67,6 +68,7 @@ export const chrono24Listings = pgTable("chrono24_listings", {
 }, (table) => [
   uniqueIndex("chrono24_listings_url_unique").on(table.url),
   index("chrono24_listings_added_at_idx").on(table.addedAt),
+  index("chrono24_listings_listing_date_idx").on(table.listingDate),
   index("chrono24_listings_alerted_at_idx").on(table.alertedAt),
   check("chrono24_listings_alert_after_days_check", sql`${table.alertAfterDays} BETWEEN 1 AND 3650`),
   check("chrono24_listings_scrape_status_check", sql`${table.scrapeStatus} IN ('success', 'partial', 'failed', 'manual')`),

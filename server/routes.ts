@@ -30,6 +30,10 @@ import { personalCollectionValuationInputSchema } from "@shared/personal-collect
 import { DEFAULT_WARRANTY_MONTHS, WARRANTY_TERM_OPTIONS } from "@shared/warranty";
 import { getSoldDate } from "@shared/sold-date";
 import { DEFAULT_LISTING_TITLE_PROMPT } from "@shared/ai-prompts";
+import {
+  DEFAULT_CHRONO24_LISTING_ALERT_DAYS,
+  chrono24ListingAlertDaysSchema,
+} from "@shared/chrono24-listings";
 import type { InsertChrono24Listing } from "@shared/schema";
 import {
   Chrono24ListingUrlError,
@@ -226,6 +230,7 @@ export async function registerRoutes(
       const scraped = await scrapeChrono24Listing(url);
       const listing = await storage.createChrono24Listing({
         url,
+        ...(input.listingDate ? { listingDate: new Date(input.listingDate) } : {}),
         alertAfterDays: input.alertAfterDays,
         notes: input.notes,
         ...scraped,
@@ -272,13 +277,16 @@ export async function registerRoutes(
         updates = {
           ...scraped,
           url: normalizedUrl,
+          listingDate: input.listingDate ? new Date(input.listingDate) : new Date(),
           alertAfterDays: input.alertAfterDays ?? current.alertAfterDays,
           notes: input.notes ?? current.notes,
           addedAt: new Date(),
           alertedAt: null,
         };
       } else {
-        updates = { ...input };
+        const { listingDate, ...inputFields } = input;
+        updates = { ...inputFields };
+        if (listingDate) updates.listingDate = new Date(listingDate);
         if (normalizedUrl) updates.url = normalizedUrl;
         const manualDetailsChanged = ([
           ["brand", input.brand],
@@ -841,6 +849,13 @@ export async function registerRoutes(
       return res.status(400).json({ message: "Choose a supported default warranty term." });
     }
     let settingValue = value;
+    if (key === "chrono24_listing_default_alert_days") {
+      const parsed = chrono24ListingAlertDaysSchema.safeParse(value);
+      if (!parsed.success) {
+        return res.status(400).json({ message: "Default listing alert must be a whole number between 1 and 3,650 days." });
+      }
+      settingValue = parsed.data;
+    }
     if (key === "quick_estimate_platform_fees") {
       const parsed = quickEstimatePlatformFeesSchema.safeParse(value);
       if (!parsed.success) {
@@ -1490,6 +1505,7 @@ const DEFAULT_SETTINGS: Record<string, any> = {
   default_margin_rate: 12.5,
   monthly_profit_goal: 200000,
   aging_threshold_days: 60,
+  chrono24_listing_default_alert_days: DEFAULT_CHRONO24_LISTING_ALERT_DAYS,
   default_warranty_months: DEFAULT_WARRANTY_MONTHS,
   watch_brands: [
     "Audemars Piguet", "Bell and Ross", "Blancpain", "Breguet", "Breitling",
