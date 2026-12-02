@@ -19,10 +19,12 @@ import {
   X,
 } from "lucide-react";
 import type { Chrono24Listing } from "@shared/schema";
+import type { Chrono24ListingScrapeResult } from "@shared/chrono24-listings";
 import {
   useChrono24Listings,
   useCreateChrono24Listing,
   useDeleteChrono24Listing,
+  useScrapeChrono24Listing,
   useUpdateChrono24Listing,
 } from "@/hooks/use-chrono24-listings";
 import { useSettings } from "@/hooks/use-settings";
@@ -136,18 +138,31 @@ function errorMessage(error: unknown) {
   return "Something went wrong. Please try again.";
 }
 
+function isValidChrono24ListingUrl(value: string) {
+  try {
+    const url = new URL(value.trim());
+    return url.protocol === "https:"
+      && ["chrono24.com", "www.chrono24.com"].includes(url.hostname.toLowerCase())
+      && /--id\d+\.htm$/i.test(url.pathname);
+  } catch {
+    return false;
+  }
+}
+
 function DetailField({
   label,
   value,
   onChange,
   placeholder,
   maxLength,
+  disabled = false,
 }: {
   label: string;
   value: string;
   onChange: (value: string) => void;
   placeholder?: string;
   maxLength?: number;
+  disabled?: boolean;
 }) {
   return (
     <label className="block space-y-1.5">
@@ -157,6 +172,7 @@ function DetailField({
         onChange={(event) => onChange(event.target.value)}
         placeholder={placeholder}
         maxLength={maxLength}
+        disabled={disabled}
         className="border-[#d8e2dc] bg-[#fffefa] text-[#243a31] placeholder:text-[#98a39b]"
       />
     </label>
@@ -167,10 +183,12 @@ function InclusionField({
   label,
   value,
   onChange,
+  disabled = false,
 }: {
   label: string;
   value: string;
   onChange: (value: string) => void;
+  disabled?: boolean;
 }) {
   return (
     <label className="block space-y-1.5">
@@ -178,6 +196,7 @@ function InclusionField({
       <select
         value={value}
         onChange={(event) => onChange(event.target.value)}
+        disabled={disabled}
         className="h-11 w-full rounded-md border border-[#d8e2dc] bg-[#fffefa] px-3 text-sm text-[#243a31]"
       >
         <option value="">Unknown / not stated</option>
@@ -242,25 +261,112 @@ function ListingEditor({
 }) {
   const [form, setForm] = useState<ListingForm>(() => emptyForm(defaultAlertDays));
   const [formError, setFormError] = useState("");
+  const [scrapeAttempt, setScrapeAttempt] = useState<Pick<Chrono24ListingScrapeResult, "scrapeStatus" | "scrapeError"> | null>(null);
+  const [scrapeFeedback, setScrapeFeedback] = useState<{ kind: "success" | "warning" | "error"; message: string } | null>(null);
+  const [manualDetailsEdited, setManualDetailsEdited] = useState(false);
+  const scrapeMutation = useScrapeChrono24Listing();
   const isEditing = !!listing;
   const urlChanged = !!listing && form.url.trim() !== listing.url;
   const notes = form.notes ?? "";
   const isSaving = createMutation.isPending || updateMutation.isPending;
+  const isScraping = scrapeMutation.isPending;
 
   useEffect(() => {
     setForm(listing ? listingForm(listing) : emptyForm(defaultAlertDays));
     setFormError("");
+    setScrapeAttempt(null);
+    setScrapeFeedback(null);
+    setManualDetailsEdited(false);
   }, [listing, open]);
 
   const update = <K extends keyof ListingForm>(key: K, value: ListingForm[K]) => {
+    const urlChangedAfterScrape = key === "url"
+      && !listing
+      && !!scrapeAttempt
+      && String(value).trim() !== form.url.trim();
+    if (urlChangedAfterScrape) {
+      setScrapeAttempt(null);
+      setScrapeFeedback(null);
+      setManualDetailsEdited(false);
+    }
+    if (["brand", "model", "reference", "priceText", "scopeOfDelivery", "boxIncluded", "papersIncluded"].includes(key)) {
+      setManualDetailsEdited(true);
+    }
     setForm((previous) => {
       const next = { ...previous, [key]: value };
       if (key === "url" && listing && String(value).trim() !== listing.url) {
         next.listingDate = dateInputValue(new Date());
       }
+      if (urlChangedAfterScrape) {
+        next.brand = "";
+        next.model = "";
+        next.reference = "";
+        next.priceText = "";
+        next.scopeOfDelivery = "";
+        next.boxIncluded = "";
+        next.papersIncluded = "";
+      }
       return next;
     });
     setFormError("");
+    if (urlChangedAfterScrape) setScrapeFeedback(null);
+  };
+
+  const fetchDetails = async () => {
+    const url = form.url.trim();
+    if (!isValidChrono24ListingUrl(url)) {
+      setFormError("Enter a valid public Chrono24 listing URL first.");
+      return;
+    }
+
+    setFormError("");
+    setScrapeFeedback(null);
+    try {
+      const result = await scrapeMutation.mutateAsync(url);
+      const currentDetails = {
+        brand: form.brand.trim(),
+        model: form.model.trim(),
+        reference: form.reference.trim(),
+        priceText: form.priceText.trim(),
+        scopeOfDelivery: form.scopeOfDelivery.trim(),
+        boxIncluded: form.boxIncluded,
+        papersIncluded: form.papersIncluded,
+      };
+      const fetchedDetails = {
+        brand: result.brand,
+        model: result.model,
+        reference: result.reference,
+        priceText: result.priceText,
+        scopeOfDelivery: result.scopeOfDelivery,
+        boxIncluded: result.boxIncluded === null ? "" : String(result.boxIncluded),
+        papersIncluded: result.papersIncluded === null ? "" : String(result.papersIncluded),
+      };
+      const mergedDetails = Object.fromEntries(
+        Object.entries(fetchedDetails).map(([key, fetchedValue]) => {
+          const currentValue = currentDetails[key as keyof typeof currentDetails];
+          return [key, currentValue && currentValue !== "" ? currentValue : fetchedValue];
+        }),
+      ) as Pick<ListingForm, "brand" | "model" | "reference" | "priceText" | "scopeOfDelivery" | "boxIncluded" | "papersIncluded">;
+      const retainedManualValues = Object.keys(fetchedDetails).some((key) => {
+        const field = key as keyof typeof currentDetails;
+        const currentValue = currentDetails[field];
+        return currentValue !== "" && currentValue !== fetchedDetails[field];
+      });
+
+      setForm((previous) => ({ ...previous, ...mergedDetails }));
+      setScrapeAttempt({ scrapeStatus: result.scrapeStatus, scrapeError: result.scrapeError });
+      setManualDetailsEdited(manualDetailsEdited || retainedManualValues);
+      setScrapeFeedback({
+        kind: result.scrapeStatus === "success" ? "success" : result.scrapeStatus === "partial" ? "warning" : "error",
+        message: result.scrapeStatus === "success"
+          ? "Details fetched. Review and correct them before saving."
+          : result.scrapeError || "Some details need manual review. You can still enter them yourself.",
+      });
+    } catch (error) {
+      const message = errorMessage(error);
+      setScrapeAttempt({ scrapeStatus: "failed", scrapeError: message });
+      setScrapeFeedback({ kind: "error", message });
+    }
   };
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
@@ -268,18 +374,7 @@ function ListingEditor({
     const url = form.url.trim();
     const listingDate = localDateInputToIso(form.listingDate);
     const alertAfterDays = Number(form.alertAfterDays);
-    let parsedUrl: URL;
-    try {
-      parsedUrl = new URL(url);
-    } catch {
-      setFormError("Enter a valid Chrono24 listing URL.");
-      return;
-    }
-    if (
-      parsedUrl.protocol !== "https:"
-      || !["chrono24.com", "www.chrono24.com"].includes(parsedUrl.hostname.toLowerCase())
-      || !/--id\d+\.htm$/i.test(parsedUrl.pathname)
-    ) {
+    if (!isValidChrono24ListingUrl(url)) {
       setFormError("Use a public HTTPS Chrono24 listing URL.");
       return;
     }
@@ -308,7 +403,33 @@ function ListingEditor({
           papersIncluded: form.papersIncluded === "" ? null : form.papersIncluded === "true",
         });
       } else {
-        await createMutation.mutateAsync({ url, listingDate, alertAfterDays, notes: notes.trim() });
+        const details = {
+          brand: form.brand.trim(),
+          model: form.model.trim(),
+          reference: form.reference.trim(),
+          priceText: form.priceText.trim(),
+          scopeOfDelivery: form.scopeOfDelivery.trim(),
+          boxIncluded: form.boxIncluded === "" ? null : form.boxIncluded === "true",
+          papersIncluded: form.papersIncluded === "" ? null : form.papersIncluded === "true",
+        };
+        const manualOnlyDetails = {
+          ...(details.brand ? { brand: details.brand } : {}),
+          ...(details.model ? { model: details.model } : {}),
+          ...(details.reference ? { reference: details.reference } : {}),
+          ...(details.priceText ? { priceText: details.priceText } : {}),
+          ...(details.scopeOfDelivery ? { scopeOfDelivery: details.scopeOfDelivery } : {}),
+          ...(form.boxIncluded !== "" ? { boxIncluded: details.boxIncluded } : {}),
+          ...(form.papersIncluded !== "" ? { papersIncluded: details.papersIncluded } : {}),
+        };
+        await createMutation.mutateAsync({
+          url,
+          listingDate,
+          alertAfterDays,
+          notes: notes.trim(),
+          ...(scrapeAttempt ? details : manualOnlyDetails),
+          manualDetailsEdited,
+          ...(scrapeAttempt ? { scrapeAttempt } : {}),
+        });
       }
       onOpenChange(false);
     } catch (error) {
@@ -333,7 +454,37 @@ function ListingEditor({
         <form onSubmit={submit} className="space-y-5">
           <section className="space-y-3 rounded-xl border border-[#e1e8e1] bg-[#f5f7f2] p-4">
             <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_180px]">
-              <DetailField label="Chrono24 listing URL" value={form.url} onChange={(value) => update("url", value)} placeholder="https://www.chrono24.com/…" maxLength={2000} />
+              <div className="space-y-2">
+                <DetailField label="Chrono24 listing URL" value={form.url} onChange={(value) => update("url", value)} placeholder="https://www.chrono24.com/…" maxLength={2000} disabled={isScraping} />
+                {!isEditing && (
+                  <>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={fetchDetails}
+                      disabled={!form.url.trim() || isScraping || isSaving}
+                      className="border-[#bfd3c7] text-[#245444] hover:bg-[#eef5ef]"
+                    >
+                      {isScraping ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
+                      {isScraping ? "Fetching details…" : "Fetch details"}
+                    </Button>
+                    {scrapeFeedback && (
+                      <p
+                        role="status"
+                        className={`text-xs leading-5 ${
+                          scrapeFeedback.kind === "success"
+                            ? "text-[#326c54]"
+                            : scrapeFeedback.kind === "warning"
+                              ? "text-[#896b32]"
+                              : "text-[#995b4f]"
+                        }`}
+                      >
+                        {scrapeFeedback.message}
+                      </p>
+                    )}
+                  </>
+                )}
+              </div>
               <label className="block space-y-1.5">
                 <span className="text-xs font-semibold tracking-wide text-[#66766d]">Alert after</span>
                 <div className="relative">
@@ -357,38 +508,35 @@ function ListingEditor({
             {urlChanged && <p className="rounded-lg border border-[#eadfca] bg-[#faf5e9] px-3 py-2.5 text-xs leading-5 text-[#896b32]">Changing the URL resets the listing date to today and refreshes the captured details. Choose an earlier date if needed.</p>}
           </section>
 
-          {isEditing && (
-            <>
-              <div className="flex items-center gap-2 border-b border-[#e5ebe5] pb-2 text-xs font-semibold uppercase tracking-[.13em] text-[#718077]">
-                <Watch className="h-4 w-4 text-[#a17e43]" /> Extracted details · editable
-              </div>
-              <div className="grid gap-3 sm:grid-cols-2">
-                <DetailField label="Brand" value={form.brand} onChange={(value) => update("brand", value)} maxLength={200} />
-                <DetailField label="Model" value={form.model} onChange={(value) => update("model", value)} maxLength={300} />
-                <DetailField label="Reference" value={form.reference} onChange={(value) => update("reference", value)} maxLength={200} />
-                <DetailField label="Price as listed" value={form.priceText} onChange={(value) => update("priceText", value)} placeholder="Keep currency and wording as shown" maxLength={200} />
-              </div>
-              <label className="block space-y-1.5">
-                <span className="text-xs font-semibold tracking-wide text-[#66766d]">Scope of delivery</span>
-                <textarea
-                  value={form.scopeOfDelivery}
-                  onChange={(event) => update("scopeOfDelivery", event.target.value)}
-                  rows={3}
-                  maxLength={1000}
-                  placeholder="Exact seller wording or other included items"
-                  className="w-full resize-y rounded-md border border-[#d8e2dc] bg-[#fffefa] px-3 py-2.5 text-sm text-[#243a31] placeholder:text-[#98a39b]"
-                />
-              </label>
-              <div className="grid gap-3 sm:grid-cols-2">
-                <InclusionField label="Box included" value={form.boxIncluded} onChange={(value) => update("boxIncluded", value)} />
-                <InclusionField label="Papers included" value={form.papersIncluded} onChange={(value) => update("papersIncluded", value)} />
-              </div>
-              <p className="flex items-start gap-2 rounded-lg bg-[#f4f5ef] px-3 py-2.5 text-xs leading-5 text-[#7a857c]">
-                <CircleHelp className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#9a804c]" />
-                Unknown, included, and not included are stored separately for box and papers.
-              </p>
-            </>
-          )}
+          <div className="flex items-center gap-2 border-b border-[#e5ebe5] pb-2 text-xs font-semibold uppercase tracking-[.13em] text-[#718077]">
+            <Watch className="h-4 w-4 text-[#a17e43]" /> {isEditing ? "Extracted details · editable" : "Listing details · editable"}
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <DetailField label="Brand" value={form.brand} onChange={(value) => update("brand", value)} maxLength={200} disabled={isScraping} />
+            <DetailField label="Model" value={form.model} onChange={(value) => update("model", value)} maxLength={300} disabled={isScraping} />
+            <DetailField label="Reference" value={form.reference} onChange={(value) => update("reference", value)} maxLength={200} disabled={isScraping} />
+            <DetailField label="Price as listed" value={form.priceText} onChange={(value) => update("priceText", value)} placeholder="Keep currency and wording as shown" maxLength={200} disabled={isScraping} />
+          </div>
+          <label className="block space-y-1.5">
+            <span className="text-xs font-semibold tracking-wide text-[#66766d]">Scope of delivery</span>
+            <textarea
+              value={form.scopeOfDelivery}
+              onChange={(event) => update("scopeOfDelivery", event.target.value)}
+              disabled={isScraping}
+              rows={3}
+              maxLength={1000}
+              placeholder="Exact seller wording or other included items"
+              className="w-full resize-y rounded-md border border-[#d8e2dc] bg-[#fffefa] px-3 py-2.5 text-sm text-[#243a31] placeholder:text-[#98a39b]"
+            />
+          </label>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <InclusionField label="Box included" value={form.boxIncluded} onChange={(value) => update("boxIncluded", value)} disabled={isScraping} />
+            <InclusionField label="Papers included" value={form.papersIncluded} onChange={(value) => update("papersIncluded", value)} disabled={isScraping} />
+          </div>
+          <p className="flex items-start gap-2 rounded-lg bg-[#f4f5ef] px-3 py-2.5 text-xs leading-5 text-[#7a857c]">
+            <CircleHelp className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#9a804c]" />
+            Unknown, included, and not included are stored separately for box and papers.
+          </p>
           <label className="block space-y-1.5">
             <span className="text-xs font-semibold tracking-wide text-[#66766d]">Notes</span>
             <textarea
@@ -406,7 +554,7 @@ function ListingEditor({
             <span className="hidden items-center gap-1.5 text-xs text-[#8a958d] sm:flex"><ShieldCheck className="h-3.5 w-3.5" /> Separate from inventory accounting</span>
             <div className="flex flex-col-reverse gap-2 sm:flex-row">
               <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={isSaving}>Cancel</Button>
-              <Button type="submit" disabled={isSaving} className="bg-[#173c32] text-white hover:bg-[#245444]">
+              <Button type="submit" disabled={isSaving || isScraping} className="bg-[#173c32] text-white hover:bg-[#245444]">
                 {isSaving && <LoaderCircle className="h-4 w-4 animate-spin" />}
                 {isSaving ? "Saving…" : isEditing ? "Save changes" : "Start tracking"}
               </Button>

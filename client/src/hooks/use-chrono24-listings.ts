@@ -3,6 +3,7 @@ import { api } from "@shared/routes";
 import type { Chrono24Listing } from "@shared/schema";
 import type {
   Chrono24ListingCreateInput,
+  Chrono24ListingScrapeResult,
   Chrono24ListingUpdateInput,
 } from "@shared/chrono24-listings";
 import { apiJson, apiRequest } from "@/lib/queryClient";
@@ -35,6 +36,17 @@ export function useCreateChrono24Listing() {
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: listingsKey });
     },
+  });
+}
+
+export function useScrapeChrono24Listing() {
+  return useMutation({
+    mutationFn: (url: string) => apiJson(
+      api.chrono24Listings.scrape.method,
+      api.chrono24Listings.scrape.path,
+      { url },
+      api.chrono24Listings.scrape.responses[200],
+    ) as Promise<Chrono24ListingScrapeResult>,
   });
 }
 

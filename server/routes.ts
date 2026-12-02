@@ -214,6 +214,27 @@ export async function registerRoutes(
     }
   });
 
+  app.post(api.chrono24Listings.scrape.path, isAuthenticated, async (req, res) => {
+    try {
+      const input = api.chrono24Listings.scrape.input.parse(req.body);
+      let url: string;
+      try {
+        url = normalizeChrono24ListingUrl(input.url);
+      } catch (error) {
+        if (error instanceof Chrono24ListingUrlError) {
+          return res.status(400).json({ message: error.message });
+        }
+        throw error;
+      }
+      res.json(await scrapeChrono24Listing(url));
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: error.errors[0]?.message ?? "Enter a Chrono24 listing URL." });
+      }
+      res.status(500).json({ message: "Could not fetch this Chrono24 listing. You can enter the details manually." });
+    }
+  });
+
   app.post(api.chrono24Listings.create.path, isAuthenticated, async (req, res) => {
     try {
       const input = api.chrono24Listings.create.input.parse(req.body);
@@ -227,13 +248,34 @@ export async function registerRoutes(
         throw error;
       }
 
-      const scraped = await scrapeChrono24Listing(url);
+      const scraped = input.scrapeAttempt
+        ? {
+            brand: "",
+            model: "",
+            reference: "",
+            priceText: "",
+            scopeOfDelivery: "",
+            boxIncluded: null,
+            papersIncluded: null,
+            scrapeStatus: input.scrapeAttempt.scrapeStatus,
+            scrapeError: input.scrapeAttempt.scrapeError,
+          }
+        : await scrapeChrono24Listing(url);
+      const scrapeStatus = input.manualDetailsEdited ? "manual" : scraped.scrapeStatus;
       const listing = await storage.createChrono24Listing({
         url,
         ...(input.listingDate ? { listingDate: new Date(input.listingDate) } : {}),
         alertAfterDays: input.alertAfterDays,
         notes: input.notes,
-        ...scraped,
+        brand: input.brand ?? scraped.brand,
+        model: input.model ?? scraped.model,
+        reference: input.reference ?? scraped.reference,
+        priceText: input.priceText ?? scraped.priceText,
+        scopeOfDelivery: input.scopeOfDelivery ?? scraped.scopeOfDelivery,
+        boxIncluded: input.boxIncluded === undefined ? scraped.boxIncluded : input.boxIncluded,
+        papersIncluded: input.papersIncluded === undefined ? scraped.papersIncluded : input.papersIncluded,
+        scrapeStatus,
+        scrapeError: input.manualDetailsEdited ? null : scraped.scrapeError,
       });
       res.status(201).json(listing);
     } catch (error) {

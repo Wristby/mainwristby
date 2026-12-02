@@ -12,7 +12,12 @@ import { isCalendarDate } from './delivery';
 import { storeWarrantyMonthsSchema } from './warranty';
 import { serviceVisitSchema } from './service-history';
 import { createInventoryTimingReadingSchema, inventoryTimingSettingsSchema } from './timing';
-import { chrono24ListingCreateInputSchema, chrono24ListingUpdateInputSchema } from './chrono24-listings';
+import {
+  chrono24ListingCreateInputSchema,
+  chrono24ListingScrapeInputSchema,
+  chrono24ListingScrapeResultSchema,
+  chrono24ListingUpdateInputSchema,
+} from './chrono24-listings';
 
 // Helper to transform date strings to Date objects or null
 const dateStringToDate = z.union([
@@ -456,6 +461,15 @@ export const api = {
       method: "GET" as const,
       path: "/api/chrono24-listings",
       responses: { 200: z.array(z.custom<typeof chrono24Listings.$inferSelect>()) },
+    },
+    scrape: {
+      method: "POST" as const,
+      path: "/api/chrono24-listings/scrape",
+      input: chrono24ListingScrapeInputSchema,
+      responses: {
+        200: chrono24ListingScrapeResultSchema,
+        400: errorSchemas.validation,
+      },
     },
     create: {
       method: "POST" as const,

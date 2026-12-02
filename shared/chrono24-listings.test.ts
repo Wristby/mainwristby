@@ -3,6 +3,7 @@ import {
   DEFAULT_CHRONO24_LISTING_ALERT_DAYS,
   chrono24ListingAlertDaysSchema,
   chrono24ListingCreateInputSchema,
+  chrono24ListingScrapeResultSchema,
   chrono24ListingUpdateInputSchema,
   getChrono24ListingAgeDays,
   isChrono24ListingAlertDue,
@@ -58,5 +59,41 @@ describe("Chrono24 listing notes", () => {
 
   it("rejects notes longer than the supported field limit", () => {
     expect(() => chrono24ListingUpdateInputSchema.parse({ notes: "x".repeat(4001) })).toThrow();
+  });
+
+  it("accepts editable listing details after a scrape attempt", () => {
+    const created = chrono24ListingCreateInputSchema.parse({
+      url: "https://www.chrono24.com/hublot/big-bang--id47513775.htm",
+      alertAfterDays: 16,
+      brand: "Hublot",
+      model: "Big Bang",
+      reference: "301.SB.131.RX",
+      priceText: "€5,200",
+      scopeOfDelivery: "Original box, original papers",
+      boxIncluded: true,
+      papersIncluded: true,
+      manualDetailsEdited: true,
+      scrapeAttempt: {
+        scrapeStatus: "failed",
+        scrapeError: "Chrono24 blocked the automatic request.",
+      },
+    });
+    expect(created.brand).toBe("Hublot");
+    expect(created.scrapeAttempt?.scrapeStatus).toBe("failed");
+    expect(created.manualDetailsEdited).toBe(true);
+  });
+
+  it("validates the data returned by the pre-save scrape endpoint", () => {
+    expect(chrono24ListingScrapeResultSchema.parse({
+      brand: "Hublot",
+      model: "Big Bang",
+      reference: "301.SB.131.RX",
+      priceText: "€5,200",
+      scopeOfDelivery: "Original box, original papers",
+      boxIncluded: true,
+      papersIncluded: true,
+      scrapeStatus: "success",
+      scrapeError: null,
+    }).scrapeStatus).toBe("success");
   });
 });
