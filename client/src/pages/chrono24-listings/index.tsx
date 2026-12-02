@@ -54,6 +54,7 @@ type ListingForm = {
   reference: string;
   priceText: string;
   scopeOfDelivery: string;
+  notes: string;
   boxIncluded: string;
   papersIncluded: string;
 };
@@ -66,6 +67,7 @@ const emptyForm = (): ListingForm => ({
   reference: "",
   priceText: "",
   scopeOfDelivery: "",
+  notes: "",
   boxIncluded: "",
   papersIncluded: "",
 });
@@ -79,6 +81,7 @@ function listingForm(listing: Chrono24Listing): ListingForm {
     reference: listing.reference ?? "",
     priceText: listing.priceText ?? "",
     scopeOfDelivery: listing.scopeOfDelivery ?? "",
+    notes: listing.notes ?? "",
     boxIncluded: listing.boxIncluded === null ? "" : String(listing.boxIncluded),
     papersIncluded: listing.papersIncluded === null ? "" : String(listing.papersIncluded),
   };
@@ -213,6 +216,7 @@ function ListingEditor({
   const [formError, setFormError] = useState("");
   const isEditing = !!listing;
   const urlChanged = !!listing && form.url.trim() !== listing.url;
+  const notes = form.notes ?? "";
   const isSaving = createMutation.isPending || updateMutation.isPending;
 
   useEffect(() => {
@@ -259,11 +263,12 @@ function ListingEditor({
           reference: form.reference.trim(),
           priceText: form.priceText.trim(),
           scopeOfDelivery: form.scopeOfDelivery.trim(),
+          notes: notes.trim(),
           boxIncluded: form.boxIncluded === "" ? null : form.boxIncluded === "true",
           papersIncluded: form.papersIncluded === "" ? null : form.papersIncluded === "true",
         });
       } else {
-        await createMutation.mutateAsync({ url, alertAfterDays });
+        await createMutation.mutateAsync({ url, alertAfterDays, notes: notes.trim() });
       }
       onOpenChange(false);
     } catch (error) {
@@ -333,6 +338,18 @@ function ListingEditor({
               </p>
             </>
           )}
+          <label className="block space-y-1.5">
+            <span className="text-xs font-semibold tracking-wide text-[#66766d]">Notes</span>
+            <textarea
+              value={notes}
+              onChange={(event) => update("notes", event.target.value)}
+              rows={4}
+              maxLength={4000}
+              placeholder="Negotiation notes, seller details, or questions to follow up on"
+              className="w-full resize-y rounded-md border border-[#d8e2dc] bg-[#fffefa] px-3 py-2.5 text-sm text-[#243a31] placeholder:text-[#98a39b]"
+            />
+            <span className="block text-right text-[11px] text-[#89958d]">{notes.length}/4,000</span>
+          </label>
           {formError && <p role="alert" className="flex items-start gap-2 rounded-lg border border-[#ebd8d2] bg-[#fbf1ed] px-3 py-2.5 text-sm text-[#995b4f]"><AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />{formError}</p>}
           <DialogFooter className="gap-2 border-t border-[#e5ebe5] pt-4 sm:justify-between">
             <span className="hidden items-center gap-1.5 text-xs text-[#8a958d] sm:flex"><ShieldCheck className="h-3.5 w-3.5" /> Separate from inventory accounting</span>
@@ -574,6 +591,12 @@ export default function Chrono24ListingsPage() {
                           </div>
                         </div>
                       </div>
+                      {listing.notes && (
+                        <div className="mt-3 rounded-xl border border-[#e6ebe4] bg-[#fdfdf9] p-3">
+                          <div className="text-[10px] font-semibold uppercase tracking-[.12em] text-[#849087]">Notes</div>
+                          <p className="mt-1 whitespace-pre-wrap text-sm leading-5 text-[#586a60]">{listing.notes}</p>
+                        </div>
+                      )}
                     </div>
                   </div>
                 </article>

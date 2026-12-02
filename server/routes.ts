@@ -227,6 +227,7 @@ export async function registerRoutes(
       const listing = await storage.createChrono24Listing({
         url,
         alertAfterDays: input.alertAfterDays,
+        notes: input.notes,
         ...scraped,
       });
       res.status(201).json(listing);
@@ -272,6 +273,7 @@ export async function registerRoutes(
           ...scraped,
           url: normalizedUrl,
           alertAfterDays: input.alertAfterDays ?? current.alertAfterDays,
+          notes: input.notes ?? current.notes,
           addedAt: new Date(),
           alertedAt: null,
         };

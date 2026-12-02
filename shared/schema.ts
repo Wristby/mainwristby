@@ -54,6 +54,7 @@ export const chrono24Listings = pgTable("chrono24_listings", {
   reference: text("reference").notNull().default(""),
   priceText: text("price_text").notNull().default(""),
   scopeOfDelivery: text("scope_of_delivery").notNull().default(""),
+  notes: text("notes").notNull().default(""),
   boxIncluded: boolean("box_included"),
   papersIncluded: boolean("papers_included"),
   scrapeStatus: text("scrape_status", {

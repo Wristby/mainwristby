@@ -25,6 +25,7 @@
     "0020_inventory_sales_and_returns.sql",
     "0021_inventory_service_history.sql",
     "0022_inventory_timing_readings.sql",
-    "0023_chrono24_listings.sql"
+    "0023_chrono24_listings.sql",
+    "0024_chrono24_listing_notes.sql"
   ]
 }

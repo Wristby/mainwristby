@@ -6,6 +6,7 @@ const listingText = (max: number) => z.string().trim().max(max);
 export const chrono24ListingCreateInputSchema = z.object({
   url: z.string().trim().min(1).max(2000),
   alertAfterDays: z.number().int().min(1).max(MAX_CHRONO24_ALERT_DAYS),
+  notes: listingText(4000).optional().default(""),
 });
 
 export const chrono24ListingUpdateInputSchema = z.object({
@@ -16,6 +17,7 @@ export const chrono24ListingUpdateInputSchema = z.object({
   reference: listingText(200).optional(),
   priceText: listingText(200).optional(),
   scopeOfDelivery: listingText(1000).optional(),
+  notes: listingText(4000).optional(),
   boxIncluded: z.boolean().nullable().optional(),
   papersIncluded: z.boolean().nullable().optional(),
 });
