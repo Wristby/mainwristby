@@ -220,6 +220,13 @@ function requestBrowserListingScrape(
       ) return;
 
       const parsed = chrono24ListingScrapeResultSchema.safeParse(message.result);
+      if (parsed.success && parsed.data.scrapeStatus !== "failed") {
+        try {
+          listingWindow?.close();
+        } catch {
+          // Keep the captured result even if the browser blocks closing the tab.
+        }
+      }
       finish(parsed.success ? parsed.data : null);
     };
 
