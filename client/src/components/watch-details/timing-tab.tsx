@@ -230,6 +230,13 @@ export function TimingTab({ item }: Props) {
     };
   }, []);
 
+  useEffect(() => {
+    if (!printReading) return;
+    document.body.classList.add("timing-print-active");
+    const frame = window.requestAnimationFrame(() => window.print());
+    return () => window.cancelAnimationFrame(frame);
+  }, [printReading]);
+
   const saveSettings = () => {
     if (!settingsValid) return;
     updateSettings.mutate({ liftAngleDegrees: liftAngle, beatRateVph: beatRate }, {
@@ -251,8 +258,6 @@ export function TimingTab({ item }: Props) {
 
   const print = (measurement: PrintableReading) => {
     setPrintReading(measurement);
-    document.body.classList.add("timing-print-active");
-    window.requestAnimationFrame(() => window.print());
   };
 
   const currentPrintReading = snapshot ? {
