@@ -60,6 +60,9 @@ describe("Watch Details overview summary", () => {
     expect(html).toContain("€200.00");
     expect(html).toContain("COGS");
     expect(html).toContain("€1000.00");
+    expect(html).toContain(">Margin</p>");
+    expect(html).toContain(">16.7%</p>");
+    expect(html).not.toContain(">Listed</p>");
     expect(html).not.toContain("Purchased");
     expect(html).toContain("Full Set");
     expect(html).toContain("Hold time · 200 days");
@@ -94,6 +97,7 @@ describe("Watch Details overview summary", () => {
     expect(html).toContain("Asking price");
     expect(html).toContain("€1000.00");
     expect(html).toContain("€1500.00");
+    expect(html).toContain(">Not sold</p>");
     expect(html).not.toContain("Net profit");
     expect(html).not.toContain("Sale price");
     expect(html).not.toContain("Return window · not applicable");
