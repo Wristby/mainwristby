@@ -277,10 +277,13 @@ export function TimingTab({ item }: Props) {
       `<div class="row"><span>${escapeHtml(label)}</span><strong>${escapeHtml(value)}</strong></div>`
     )).join("");
 
-    printWindow.addEventListener("load", () => {
+    let printStarted = false;
+    const startPrint = () => {
+      if (printStarted) return;
+      printStarted = true;
       printWindow.focus();
       printWindow.print();
-    }, { once: true });
+    };
     printWindow.addEventListener("afterprint", () => {
       window.setTimeout(() => printWindow.close(), 250);
     }, { once: true });
@@ -326,6 +329,14 @@ export function TimingTab({ item }: Props) {
         </body>
       </html>`);
     printWindow.document.close();
+    const logo = printWindow.document.querySelector("img");
+    if (logo && !logo.complete) {
+      logo.addEventListener("load", startPrint, { once: true });
+      logo.addEventListener("error", startPrint, { once: true });
+      printWindow.setTimeout(startPrint, 1500);
+    } else {
+      printWindow.setTimeout(startPrint, 100);
+    }
   };
 
   const currentPrintReading = snapshot ? {
