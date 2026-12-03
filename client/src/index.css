@@ -83,11 +83,6 @@
 
 @media print {
   @page {
-    margin: 5mm;
-  }
-
-  @page timing-receipt {
-    size: 80mm auto;
     margin: 0;
   }
 
@@ -104,7 +99,6 @@
     display: block !important;
     position: fixed;
     inset: 0 auto auto 0;
-    page: timing-receipt;
     box-sizing: border-box;
     width: 80mm;
     padding: 3mm 4mm;
