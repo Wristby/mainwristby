@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   Activity,
   AlertTriangle,
@@ -626,7 +627,7 @@ export function TimingTab({ item }: Props) {
         </CardContent>
       </Card>
 
-      {printReading && (
+      {printReading && createPortal(
         <div className="timing-printable hidden">
           <div className="timing-print-receipt font-sans text-slate-950">
             <header className="timing-print-brand">
@@ -655,7 +656,8 @@ export function TimingTab({ item }: Props) {
               {!printReading.watchHeard && <p>Beat not confirmed in this capture</p>}
             </div>
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
     </div>
   );
