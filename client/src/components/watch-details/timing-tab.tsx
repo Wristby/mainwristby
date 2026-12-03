@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from "react";
-import { createPortal } from "react-dom";
 import {
   Activity,
   AlertTriangle,
@@ -67,6 +66,16 @@ type PrintableReading = {
 
 function finiteOrNull(value: number | null | undefined): number | null {
   return typeof value === "number" && Number.isFinite(value) ? value : null;
+}
+
+function escapeHtml(value: string): string {
+  return value.replace(/[&<>"']/g, (character) => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    "\"": "&quot;",
+    "'": "&#39;",
+  })[character] ?? character);
 }
 
 function snapshotToReading(snapshot: TimingEngineSnapshot): CreateInventoryTimingReading {
@@ -160,7 +169,6 @@ export function TimingTab({ item }: Props) {
   const [liftAngleText, setLiftAngleText] = useState("52");
   const [beatRateText, setBeatRateText] = useState("");
   const [savedThisRun, setSavedThisRun] = useState(false);
-  const [printReading, setPrintReading] = useState<PrintableReading | null>(null);
   const [presetOpen, setPresetOpen] = useState(false);
   const [selectedPresetId, setSelectedPresetId] = useState("");
 
@@ -222,22 +230,6 @@ export function TimingTab({ item }: Props) {
     setPresetOpen(false);
   };
 
-  useEffect(() => {
-    const cleanup = () => document.body.classList.remove("timing-print-active");
-    window.addEventListener("afterprint", cleanup);
-    return () => {
-      cleanup();
-      window.removeEventListener("afterprint", cleanup);
-    };
-  }, []);
-
-  useEffect(() => {
-    if (!printReading) return;
-    document.body.classList.add("timing-print-active");
-    const frame = window.requestAnimationFrame(() => window.print());
-    return () => window.cancelAnimationFrame(frame);
-  }, [printReading]);
-
   const saveSettings = () => {
     if (!settingsValid) return;
     updateSettings.mutate({ liftAngleDegrees: liftAngle, beatRateVph: beatRate }, {
@@ -258,7 +250,82 @@ export function TimingTab({ item }: Props) {
   };
 
   const print = (measurement: PrintableReading) => {
-    setPrintReading(measurement);
+    const printWindow = window.open("", "_blank", "popup,width=420,height=640");
+    if (!printWindow) {
+      toast({
+        title: "Printing window was blocked",
+        description: "Allow pop-ups for WRISTBY, then try printing again.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    const rows = [
+      ["Beat rate", formatBeatRate(measurement.beatRateVph)],
+      ["Rate", formatRate(measurement.rateSecondsPerDay)],
+      ["Amplitude", formatAngle(measurement.amplitudeDegrees)],
+      ["Beat error", formatBeatError(measurement.beatErrorMs)],
+      ["Lift angle", `${measurement.liftAngleDegrees.toFixed(1)}°`],
+      ["Date", format(new Date(measurement.measuredAt), "dd MMM yyyy")],
+      ["Time", format(new Date(measurement.measuredAt), "HH:mm:ss")],
+      ["Capture", `${Math.round(measurement.durationSeconds)} sec`],
+    ];
+    const watchName = `${item.brand} ${item.model}`.trim();
+    const reference = `Reference ${item.referenceNumber || "—"}${item.serialNumber ? ` · Serial ${item.serialNumber}` : ""}`;
+    const logoUrl = escapeHtml(new URL(wristbyLogo, window.location.href).href);
+    const rowsMarkup = rows.map(([label, value]) => (
+      `<div class="row"><span>${escapeHtml(label)}</span><strong>${escapeHtml(value)}</strong></div>`
+    )).join("");
+
+    printWindow.addEventListener("load", () => {
+      printWindow.focus();
+      printWindow.print();
+    }, { once: true });
+    printWindow.addEventListener("afterprint", () => {
+      window.setTimeout(() => printWindow.close(), 250);
+    }, { once: true });
+    printWindow.document.open();
+    printWindow.document.write(`<!doctype html>
+      <html>
+        <head>
+          <meta charset="utf-8">
+          <meta name="viewport" content="width=device-width, initial-scale=1">
+          <title>WRISTBY Watch Timing Record</title>
+          <style>
+            @page { margin: 0; }
+            * { box-sizing: border-box; }
+            html, body { margin: 0; padding: 0; background: #fff; color: #000; }
+            body { font-family: Arial, Helvetica, sans-serif; }
+            .receipt { width: 80mm; padding: 3mm 4mm; font-size: 10px; line-height: 1.3; }
+            .brand { display: flex; align-items: center; justify-content: center; gap: 2mm; padding-bottom: 2mm; border-bottom: 1px solid #111; font-size: 14px; font-weight: 800; letter-spacing: .16em; }
+            .logo { display: block; width: 9mm; height: 9mm; object-fit: contain; }
+            .kicker { margin: 2mm 0 3mm; text-align: center; font-size: 8px; font-weight: 700; letter-spacing: .12em; }
+            .watch { margin-bottom: 1mm; padding-bottom: 2mm; border-bottom: 1px solid #777; }
+            .watch h1 { margin: 0; font-size: 13px; line-height: 1.2; overflow-wrap: anywhere; }
+            .watch p { margin: 1mm 0 0; font-size: 9px; overflow-wrap: anywhere; }
+            .row { display: flex; align-items: baseline; justify-content: space-between; gap: 3mm; padding: 1.7mm 0; border-bottom: 1px solid #aaa; }
+            .row strong { text-align: right; font-size: 11px; font-weight: 700; white-space: nowrap; }
+            .footer { margin-top: 2mm; text-align: center; color: #222; font-size: 8px; }
+            .footer p { margin: 1mm 0 0; font-weight: 700; }
+            @media screen { body { margin: 12px; } .receipt { margin: 0 auto; } }
+          </style>
+        </head>
+        <body>
+          <main class="receipt">
+            <header class="brand"><img class="logo" src="${logoUrl}" alt=""><span>WRISTBY</span></header>
+            <p class="kicker">WATCH TIMING RECORD</p>
+            <section class="watch"><h1>${escapeHtml(watchName)}</h1><p>${escapeHtml(reference)}</p></section>
+            ${rowsMarkup}
+            <footer class="footer">
+              ${escapeHtml(measurement.sampleRateHz.toLocaleString("en-US"))} Hz microphone input
+              <p>Beat error: ${escapeHtml(formatBeatErrorSource(measurement.beatErrorSource))}</p>
+              <p>Reference only: Co‑Axial escapements are not supported by this analyzer.</p>
+              ${measurement.watchHeard ? "" : "<p>Beat not confirmed in this capture</p>"}
+            </footer>
+          </main>
+        </body>
+      </html>`);
+    printWindow.document.close();
   };
 
   const currentPrintReading = snapshot ? {
@@ -627,38 +694,6 @@ export function TimingTab({ item }: Props) {
         </CardContent>
       </Card>
 
-      {printReading && createPortal(
-        <div className="timing-printable hidden">
-          <div className="timing-print-receipt font-sans text-slate-950">
-            <header className="timing-print-brand">
-              <img src={wristbyLogo} alt="WRISTBY" className="timing-print-logo" />
-              <span>WRISTBY</span>
-            </header>
-            <p className="timing-print-kicker">WATCH TIMING RECORD</p>
-            <section className="timing-print-watch">
-              <h1>{item.brand} {item.model}</h1>
-              <p>Reference {item.referenceNumber || "—"}{item.serialNumber ? ` · Serial ${item.serialNumber}` : ""}</p>
-            </section>
-            <dl className="timing-print-metrics">
-              <PrintMetric label="Beat rate" value={formatBeatRate(printReading.beatRateVph)} />
-              <PrintMetric label="Rate" value={formatRate(printReading.rateSecondsPerDay)} />
-              <PrintMetric label="Amplitude" value={formatAngle(printReading.amplitudeDegrees)} />
-              <PrintMetric label="Beat error" value={formatBeatError(printReading.beatErrorMs)} />
-              <PrintMetric label="Lift angle" value={`${printReading.liftAngleDegrees.toFixed(1)}°`} />
-              <PrintMetric label="Date" value={format(new Date(printReading.measuredAt), "dd MMM yyyy")} />
-              <PrintMetric label="Time" value={format(new Date(printReading.measuredAt), "HH:mm:ss")} />
-              <PrintMetric label="Capture" value={`${Math.round(printReading.durationSeconds)} sec`} />
-            </dl>
-            <div className="timing-print-footer">
-              {printReading.sampleRateHz.toLocaleString("en-US")} Hz microphone input
-              <p>Beat error: {formatBeatErrorSource(printReading.beatErrorSource)}</p>
-              <p>Reference only: Co‑Axial escapements are not supported by this analyzer.</p>
-              {!printReading.watchHeard && <p>Beat not confirmed in this capture</p>}
-            </div>
-          </div>
-        </div>,
-        document.body,
-      )}
     </div>
   );
 }
@@ -698,11 +733,3 @@ function TimingHistoryRow({ row, onPrint }: { row: InventoryTimingReading; onPri
   );
 }
 
-function PrintMetric({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="timing-print-row">
-      <dt>{label}</dt>
-      <dd>{value}</dd>
-    </div>
-  );
-}
