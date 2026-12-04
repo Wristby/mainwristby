@@ -78,6 +78,165 @@ function escapeHtml(value: string): string {
   })[character] ?? character);
 }
 
+function wrapCanvasText(
+  context: CanvasRenderingContext2D,
+  text: string,
+  maxWidth: number,
+): string[] {
+  const lines: string[] = [];
+  let line = "";
+  for (const word of text.split(/\s+/).filter(Boolean)) {
+    const candidate = line ? `${line} ${word}` : word;
+    if (!line || context.measureText(candidate).width <= maxWidth) {
+      line = candidate;
+      continue;
+    }
+    lines.push(line);
+    line = word;
+  }
+  if (line) lines.push(line);
+  return lines;
+}
+
+async function renderReceiptBitmap(item: InventoryItem, measurement: PrintableReading): Promise<string> {
+  const width = 576; // 72 mm at 203 dpi, a common thermal printer resolution.
+  const logicalWidth = 272; // 72 mm in CSS pixels.
+  const scale = width / logicalWidth;
+  const padding = 12;
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = 1800;
+  const context = canvas.getContext("2d");
+  if (!context) throw new Error("Could not create the receipt image.");
+
+  context.scale(scale, scale);
+  context.fillStyle = "#fff";
+  context.fillRect(0, 0, logicalWidth, canvas.height / scale);
+  context.fillStyle = "#000";
+  context.textBaseline = "top";
+
+  let logo: HTMLImageElement | null = null;
+  try {
+    logo = new Image();
+    logo.src = new URL(wristbyLogo, window.location.href).href;
+    await logo.decode();
+  } catch {
+    logo = null;
+  }
+
+  let y = 8;
+  if (logo?.naturalWidth) {
+    const logoSize = 24;
+    context.drawImage(logo, (logicalWidth - logoSize) / 2, y, logoSize, logoSize);
+    y += logoSize + 4;
+  }
+
+  context.font = "bold 14px Arial, Helvetica, sans-serif";
+  context.textAlign = "center";
+  context.fillText("WRISTBY", logicalWidth / 2, y);
+  y += 19;
+  context.font = "bold 9px Arial, Helvetica, sans-serif";
+  context.fillText("WATCH TIMING RECORD", logicalWidth / 2, y);
+  y += 17;
+  context.textAlign = "left";
+
+  const watchName = `${item.brand} ${item.model}`.trim() || "Watch";
+  context.font = "bold 14px Arial, Helvetica, sans-serif";
+  for (const line of wrapCanvasText(context, watchName, logicalWidth - padding * 2)) {
+    context.fillText(line, padding, y);
+    y += 17;
+  }
+  context.font = "10px Arial, Helvetica, sans-serif";
+  const reference = `Reference ${item.referenceNumber || "—"}${item.serialNumber ? ` · Serial ${item.serialNumber}` : ""}`;
+  for (const line of wrapCanvasText(context, reference, logicalWidth - padding * 2)) {
+    context.fillText(line, padding, y);
+    y += 13;
+  }
+
+  y += 4;
+  context.strokeStyle = "#000";
+  context.lineWidth = 0.7;
+  context.beginPath();
+  context.moveTo(padding, y);
+  context.lineTo(logicalWidth - padding, y);
+  context.stroke();
+  y += 5;
+
+  const rows: Array<[string, string]> = [
+    ["Beat rate", formatBeatRate(measurement.beatRateVph)],
+    ["Rate", formatRate(measurement.rateSecondsPerDay)],
+    ["Amplitude", formatAngle(measurement.amplitudeDegrees)],
+    ["Beat error", formatBeatError(measurement.beatErrorMs)],
+    ["Lift angle", `${measurement.liftAngleDegrees.toFixed(1)}°`],
+    ["Date", format(new Date(measurement.measuredAt), "dd MMM yyyy")],
+    ["Time", format(new Date(measurement.measuredAt), "HH:mm:ss")],
+    ["Capture", `${Math.round(measurement.durationSeconds)} sec`],
+  ];
+  for (const [label, value] of rows) {
+    context.font = "12px Arial, Helvetica, sans-serif";
+    context.textAlign = "left";
+    context.fillText(label, padding, y);
+    context.font = "bold 13px Arial, Helvetica, sans-serif";
+    context.textAlign = "right";
+    context.fillText(value, logicalWidth - padding, y);
+    y += 22;
+    context.strokeStyle = "#777";
+    context.beginPath();
+    context.moveTo(padding, y - 3);
+    context.lineTo(logicalWidth - padding, y - 3);
+    context.stroke();
+  }
+
+  y += 6;
+  context.font = "9px Arial, Helvetica, sans-serif";
+  context.textAlign = "center";
+  const footerLines = [
+    `${measurement.sampleRateHz.toLocaleString("en-US")} Hz microphone input`,
+    `Beat error: ${formatBeatErrorSource(measurement.beatErrorSource)}`,
+    "Reference only: Co-Axial escapements are not supported.",
+    ...(measurement.watchHeard ? [] : ["Beat not confirmed in this capture"]),
+  ];
+  for (const text of footerLines) {
+    for (const line of wrapCanvasText(context, text, logicalWidth - padding * 2)) {
+      context.fillText(line, logicalWidth / 2, y);
+      y += 12;
+    }
+  }
+
+  const output = document.createElement("canvas");
+  output.width = width;
+  output.height = Math.ceil((y + 8) * scale);
+  const outputContext = output.getContext("2d");
+  if (!outputContext) throw new Error("Could not finish the receipt image.");
+  outputContext.fillStyle = "#fff";
+  outputContext.fillRect(0, 0, output.width, output.height);
+  outputContext.drawImage(
+    canvas,
+    0,
+    0,
+    output.width,
+    output.height,
+    0,
+    0,
+    output.width,
+    output.height,
+  );
+
+  const pixels = outputContext.getImageData(0, 0, output.width, output.height);
+  for (let index = 0; index < pixels.data.length; index += 4) {
+    const luminance = pixels.data[index] * 0.299
+      + pixels.data[index + 1] * 0.587
+      + pixels.data[index + 2] * 0.114;
+    const shade = luminance < 170 ? 0 : 255;
+    pixels.data[index] = shade;
+    pixels.data[index + 1] = shade;
+    pixels.data[index + 2] = shade;
+    pixels.data[index + 3] = 255;
+  }
+  outputContext.putImageData(pixels, 0, 0);
+  return output.toDataURL("image/png");
+}
+
 function snapshotToReading(snapshot: TimingEngineSnapshot): CreateInventoryTimingReading {
   const reading = snapshot.reading;
   const snr = finiteOrNull(reading.snr);
@@ -249,7 +408,7 @@ export function TimingTab({ item }: Props) {
     }
   };
 
-  const print = (measurement: PrintableReading) => {
+  const print = async (measurement: PrintableReading) => {
     const printWindow = window.open("", "_blank", "popup,width=420,height=640");
     if (!printWindow) {
       toast({
@@ -260,82 +419,51 @@ export function TimingTab({ item }: Props) {
       return;
     }
 
-    const rows = [
-      ["Beat rate", formatBeatRate(measurement.beatRateVph)],
-      ["Rate", formatRate(measurement.rateSecondsPerDay)],
-      ["Amplitude", formatAngle(measurement.amplitudeDegrees)],
-      ["Beat error", formatBeatError(measurement.beatErrorMs)],
-      ["Lift angle", `${measurement.liftAngleDegrees.toFixed(1)}°`],
-      ["Date", format(new Date(measurement.measuredAt), "dd MMM yyyy")],
-      ["Time", format(new Date(measurement.measuredAt), "HH:mm:ss")],
-      ["Capture", `${Math.round(measurement.durationSeconds)} sec`],
-    ];
-    const watchName = `${item.brand} ${item.model}`.trim();
-    const reference = `Reference ${item.referenceNumber || "—"}${item.serialNumber ? ` · Serial ${item.serialNumber}` : ""}`;
-    const logoUrl = escapeHtml(new URL(wristbyLogo, window.location.href).href);
-    const rowsMarkup = rows.map(([label, value]) => (
-      `<div class="row"><span>${escapeHtml(label)}</span><strong>${escapeHtml(value)}</strong></div>`
-    )).join("");
-
-    let printStarted = false;
-    const startPrint = () => {
-      if (printStarted) return;
-      printStarted = true;
-      printWindow.focus();
-      printWindow.print();
-    };
-    printWindow.addEventListener("afterprint", () => {
-      window.setTimeout(() => printWindow.close(), 250);
-    }, { once: true });
-    printWindow.document.open();
-    printWindow.document.write(`<!doctype html>
-      <html>
-        <head>
-          <meta charset="utf-8">
-          <meta name="viewport" content="width=device-width, initial-scale=1">
-          <title>WRISTBY Watch Timing Record</title>
-          <style>
-            @page { margin: 0; }
-            * { box-sizing: border-box; }
-            html, body { margin: 0; padding: 0; background: #fff; color: #000; }
-            body { font-family: Arial, Helvetica, sans-serif; }
-            .receipt { width: 80mm; padding: 3mm 4mm; font-size: 10px; line-height: 1.3; }
-            .brand { display: flex; align-items: center; justify-content: center; gap: 2mm; padding-bottom: 2mm; border-bottom: 1px solid #111; font-size: 14px; font-weight: 800; letter-spacing: .16em; }
-            .logo { display: block; width: 9mm; height: 9mm; object-fit: contain; }
-            .kicker { margin: 2mm 0 3mm; text-align: center; font-size: 8px; font-weight: 700; letter-spacing: .12em; }
-            .watch { margin-bottom: 1mm; padding-bottom: 2mm; border-bottom: 1px solid #777; }
-            .watch h1 { margin: 0; font-size: 13px; line-height: 1.2; overflow-wrap: anywhere; }
-            .watch p { margin: 1mm 0 0; font-size: 9px; overflow-wrap: anywhere; }
-            .row { display: flex; align-items: baseline; justify-content: space-between; gap: 3mm; padding: 1.7mm 0; border-bottom: 1px solid #aaa; }
-            .row strong { text-align: right; font-size: 11px; font-weight: 700; white-space: nowrap; }
-            .footer { margin-top: 2mm; text-align: center; color: #222; font-size: 8px; }
-            .footer p { margin: 1mm 0 0; font-weight: 700; }
-            @media screen { body { margin: 12px; } .receipt { margin: 0 auto; } }
-          </style>
-        </head>
-        <body>
-          <main class="receipt">
-            <header class="brand"><img class="logo" src="${logoUrl}" alt=""><span>WRISTBY</span></header>
-            <p class="kicker">WATCH TIMING RECORD</p>
-            <section class="watch"><h1>${escapeHtml(watchName)}</h1><p>${escapeHtml(reference)}</p></section>
-            ${rowsMarkup}
-            <footer class="footer">
-              ${escapeHtml(measurement.sampleRateHz.toLocaleString("en-US"))} Hz microphone input
-              <p>Beat error: ${escapeHtml(formatBeatErrorSource(measurement.beatErrorSource))}</p>
-              <p>Reference only: Co‑Axial escapements are not supported by this analyzer.</p>
-              ${measurement.watchHeard ? "" : "<p>Beat not confirmed in this capture</p>"}
-            </footer>
-          </main>
-        </body>
-      </html>`);
-    printWindow.document.close();
-    const logo = printWindow.document.querySelector("img");
-    if (logo && !logo.complete) {
-      logo.addEventListener("load", startPrint, { once: true });
-      logo.addEventListener("error", startPrint, { once: true });
-      printWindow.setTimeout(startPrint, 1500);
-    } else {
-      printWindow.setTimeout(startPrint, 100);
+    try {
+      const receiptImage = await renderReceiptBitmap(item, measurement);
+      printWindow.addEventListener("afterprint", () => {
+        window.setTimeout(() => printWindow.close(), 250);
+      }, { once: true });
+      printWindow.document.open();
+      printWindow.document.write(`<!doctype html>
+        <html>
+          <head>
+            <meta charset="utf-8">
+            <meta name="viewport" content="width=device-width, initial-scale=1">
+            <title>WRISTBY Watch Timing Record</title>
+            <style>
+              @page { margin: 0; }
+              html, body { margin: 0; padding: 0; background: #fff; }
+              body { text-align: center; }
+              img { display: block; width: 72mm; height: auto; margin: 0 auto; image-rendering: auto; }
+              @media screen { body { padding: 12px; } }
+            </style>
+          </head>
+          <body><img src="${escapeHtml(receiptImage)}" alt="WRISTBY timing receipt"></body>
+        </html>`);
+      printWindow.document.close();
+      const image = printWindow.document.querySelector("img");
+      let printStarted = false;
+      const startPrint = () => {
+        if (printStarted) return;
+        printStarted = true;
+        printWindow.focus();
+        printWindow.print();
+      };
+      if (image && !image.complete) {
+        image.addEventListener("load", startPrint, { once: true });
+        image.addEventListener("error", startPrint, { once: true });
+        printWindow.setTimeout(startPrint, 1500);
+      } else {
+        printWindow.setTimeout(startPrint, 100);
+      }
+    } catch {
+      printWindow.close();
+      toast({
+        title: "Could not prepare the receipt",
+        description: "Try printing again. If it continues, tell me what happened.",
+        variant: "destructive",
+      });
     }
   };
 
