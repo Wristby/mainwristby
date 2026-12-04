@@ -5,6 +5,7 @@ import {
   Check,
   ChevronsUpDown,
   Clock3,
+  FileDown,
   History,
   Loader2,
   Mic,
@@ -93,6 +94,23 @@ function wrapCanvasText(
     }
     lines.push(line);
     line = word;
+  }
+  if (line) lines.push(line);
+  return lines;
+}
+
+function wrapPlainText(text: string, maxLength = 42): string[] {
+  const words = text.split(/\s+/).filter(Boolean);
+  const lines: string[] = [];
+  let line = "";
+  for (const word of words) {
+    const candidate = line ? `${line} ${word}` : word;
+    if (line && candidate.length > maxLength) {
+      lines.push(line);
+      line = word;
+    } else {
+      line = candidate;
+    }
   }
   if (line) lines.push(line);
   return lines;
@@ -467,6 +485,53 @@ export function TimingTab({ item }: Props) {
     }
   };
 
+  const downloadTextReceipt = (measurement: PrintableReading) => {
+    const toPlainText = (value: string) => value
+      .replace(/—/g, "N/A")
+      .replace(/°/g, " deg")
+      .replace(/·/g, "/")
+      .replace(/μs/g, "us")
+      .replace(/‑/g, "-");
+    const watchName = `${item.brand} ${item.model}`.trim() || "Watch";
+    const reference = `Reference: ${item.referenceNumber || "N/A"}`;
+    const rows: Array<[string, string]> = [
+      ["Beat rate", formatBeatRate(measurement.beatRateVph)],
+      ["Rate", formatRate(measurement.rateSecondsPerDay)],
+      ["Amplitude", formatAngle(measurement.amplitudeDegrees)],
+      ["Beat error", formatBeatError(measurement.beatErrorMs)],
+      ["Lift angle", `${measurement.liftAngleDegrees.toFixed(1)} deg`],
+      ["Date", format(new Date(measurement.measuredAt), "dd MMM yyyy")],
+      ["Time", format(new Date(measurement.measuredAt), "HH:mm:ss")],
+      ["Capture", `${Math.round(measurement.durationSeconds)} sec`],
+    ];
+    const lines = [
+      "WRISTBY - WATCH TIMING RECORD",
+      "",
+      ...wrapPlainText(toPlainText(watchName)),
+      ...wrapPlainText(toPlainText(reference)),
+      ...(item.serialNumber ? wrapPlainText(toPlainText(`Serial: ${item.serialNumber}`)) : []),
+      "------------------------------------------",
+      ...rows.flatMap(([label, value]) => wrapPlainText(toPlainText(`${label}: ${value}`))),
+      "------------------------------------------",
+      `${measurement.sampleRateHz.toLocaleString("en-US")} Hz microphone input`,
+      `Beat error: ${formatBeatErrorSource(measurement.beatErrorSource)}`,
+      "Reference only: Co-Axial escapements are not supported.",
+      ...(!measurement.watchHeard ? ["Beat not confirmed in this capture"] : []),
+      "",
+    ];
+    const file = new Blob([lines.join("\n")], { type: "text/plain;charset=utf-8" });
+    const url = URL.createObjectURL(file);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `wristby-timing-${format(new Date(measurement.measuredAt), "yyyy-MM-dd-HHmmss")}.txt`;
+    link.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    toast({
+      title: "Text receipt downloaded",
+      description: "Open the .txt file in TextEdit, then print it from there.",
+    });
+  };
+
   const currentPrintReading = snapshot ? {
     measuredAt: new Date(),
     durationSeconds: snapshot.capture_duration_s,
@@ -743,6 +808,15 @@ export function TimingTab({ item }: Props) {
                       </Button>
                       <Button
                         type="button"
+                        variant="outline"
+                        onClick={() => currentPrintReading && downloadTextReceipt(currentPrintReading)}
+                        className="border-[#cbd9d0] bg-white text-slate-700"
+                      >
+                        <FileDown className="mr-2 h-4 w-4" />
+                        Text file
+                      </Button>
+                      <Button
+                        type="button"
                         onClick={() => void saveReading()}
                         disabled={savedThisRun || createReading.isPending}
                         className="bg-emerald-800 text-white hover:bg-emerald-700"
@@ -820,7 +894,12 @@ export function TimingTab({ item }: Props) {
           ) : history.data?.length ? (
             <div className="space-y-3">
               {history.data.map((row) => (
-                <TimingHistoryRow key={row.id} row={row} onPrint={() => print(historyPrintRecord(row))} />
+                <TimingHistoryRow
+                  key={row.id}
+                  row={row}
+                  onPrint={() => print(historyPrintRecord(row))}
+                  onDownloadText={() => downloadTextReceipt(historyPrintRecord(row))}
+                />
               ))}
             </div>
           ) : (
@@ -837,7 +916,15 @@ export function TimingTab({ item }: Props) {
   );
 }
 
-function TimingHistoryRow({ row, onPrint }: { row: InventoryTimingReading; onPrint: () => void }) {
+function TimingHistoryRow({
+  row,
+  onPrint,
+  onDownloadText,
+}: {
+  row: InventoryTimingReading;
+  onPrint: () => void;
+  onDownloadText: () => void;
+}) {
   return (
     <div className="flex flex-col gap-3 rounded-xl border border-[#dce5df] bg-white p-4 lg:flex-row lg:items-center lg:justify-between">
       <div className="min-w-0">
@@ -864,10 +951,16 @@ function TimingHistoryRow({ row, onPrint }: { row: InventoryTimingReading; onPri
           {row.clippedFraction != null && row.clippedFraction > 0.03 ? " · clipping noted" : ""}
         </p>
       </div>
-      <Button type="button" variant="outline" size="sm" onClick={onPrint} className="shrink-0 border-[#cbd9d0] bg-white text-slate-700">
-        <Printer className="mr-2 h-4 w-4" />
-        Print result
-      </Button>
+      <div className="flex shrink-0 gap-2">
+        <Button type="button" variant="outline" size="sm" onClick={onPrint} className="border-[#cbd9d0] bg-white text-slate-700">
+          <Printer className="mr-2 h-4 w-4" />
+          Print result
+        </Button>
+        <Button type="button" variant="outline" size="sm" onClick={onDownloadText} className="border-[#cbd9d0] bg-white text-slate-700">
+          <FileDown className="mr-2 h-4 w-4" />
+          Text file
+        </Button>
+      </div>
     </div>
   );
 }
