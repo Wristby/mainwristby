@@ -99,7 +99,7 @@ function wrapCanvasText(
   return lines;
 }
 
-function wrapPlainText(text: string, maxLength = 42): string[] {
+function wrapPlainText(text: string, maxLength = 32): string[] {
   const words = text.split(/\s+/).filter(Boolean);
   const lines: string[] = [];
   let line = "";
@@ -117,10 +117,10 @@ function wrapPlainText(text: string, maxLength = 42): string[] {
 }
 
 async function renderReceiptBitmap(item: InventoryItem, measurement: PrintableReading): Promise<string> {
-  const width = 576; // 72 mm at 203 dpi, a common thermal printer resolution.
-  const logicalWidth = 272; // 72 mm in CSS pixels.
+  const width = 360; // 50.8 mm at the GIANT-100's 180 dpi resolution.
+  const logicalWidth = 192; // 50.8 mm in CSS pixels.
   const scale = width / logicalWidth;
-  const padding = 12;
+  const padding = 9;
   const canvas = document.createElement("canvas");
   canvas.width = width;
   canvas.height = 1800;
@@ -144,34 +144,34 @@ async function renderReceiptBitmap(item: InventoryItem, measurement: PrintableRe
 
   let y = 8;
   if (logo?.naturalWidth) {
-    const logoSize = 24;
+    const logoSize = 26;
     context.drawImage(logo, (logicalWidth - logoSize) / 2, y, logoSize, logoSize);
     y += logoSize + 4;
   }
 
-  context.font = "bold 14px Arial, Helvetica, sans-serif";
+  context.font = "bold 16px Arial, Helvetica, sans-serif";
   context.textAlign = "center";
   context.fillText("WRISTBY", logicalWidth / 2, y);
-  y += 19;
-  context.font = "10px Arial, Helvetica, sans-serif";
+  y += 21;
+  context.font = "12px Arial, Helvetica, sans-serif";
   context.fillText("www.wristby.com", logicalWidth / 2, y);
-  y += 15;
-  context.font = "bold 9px Arial, Helvetica, sans-serif";
+  y += 17;
+  context.font = "bold 11px Arial, Helvetica, sans-serif";
   context.fillText("WATCH TIMING RECORD", logicalWidth / 2, y);
   y += 17;
   context.textAlign = "left";
 
   const watchName = `${item.brand} ${item.model}`.trim() || "Watch";
-  context.font = "bold 14px Arial, Helvetica, sans-serif";
+  context.font = "bold 16px Arial, Helvetica, sans-serif";
   for (const line of wrapCanvasText(context, watchName, logicalWidth - padding * 2)) {
     context.fillText(line, padding, y);
-    y += 17;
+    y += 19;
   }
-  context.font = "10px Arial, Helvetica, sans-serif";
+  context.font = "12px Arial, Helvetica, sans-serif";
   const reference = `Reference ${item.referenceNumber || "—"}`;
   for (const line of wrapCanvasText(context, reference, logicalWidth - padding * 2)) {
     context.fillText(line, padding, y);
-    y += 13;
+    y += 15;
   }
 
   y += 4;
@@ -193,13 +193,13 @@ async function renderReceiptBitmap(item: InventoryItem, measurement: PrintableRe
     ["Time", format(new Date(measurement.measuredAt), "HH:mm:ss")],
   ];
   for (const [label, value] of rows) {
-    context.font = "12px Arial, Helvetica, sans-serif";
+    context.font = "13px Arial, Helvetica, sans-serif";
     context.textAlign = "left";
     context.fillText(label, padding, y);
-    context.font = "bold 13px Arial, Helvetica, sans-serif";
+    context.font = "bold 14px Arial, Helvetica, sans-serif";
     context.textAlign = "right";
     context.fillText(value, logicalWidth - padding, y);
-    y += 22;
+    y += 25;
     context.strokeStyle = "#777";
     context.beginPath();
     context.moveTo(padding, y - 3);
@@ -436,10 +436,10 @@ export function TimingTab({ item }: Props) {
             <meta name="viewport" content="width=device-width, initial-scale=1">
             <title>WRISTBY Watch Timing Record</title>
             <style>
-              @page { margin: 0; }
-              html, body { margin: 0; padding: 0; background: #fff; }
+              @page { size: 57mm auto; margin: 0; }
+              html, body { width: 57mm; margin: 0; padding: 0; background: #fff; }
               body { text-align: center; }
-              img { display: block; width: 72mm; height: auto; margin: 0 auto; image-rendering: auto; }
+              img { display: block; width: 50.8mm; height: auto; margin: 0 auto; image-rendering: auto; }
               @media screen { body { padding: 12px; } }
             </style>
           </head>
@@ -496,7 +496,7 @@ export function TimingTab({ item }: Props) {
       "",
       ...wrapPlainText(toPlainText(watchName)),
       ...wrapPlainText(toPlainText(reference)),
-      "------------------------------------------",
+      "--------------------------------",
       ...rows.flatMap(([label, value]) => wrapPlainText(toPlainText(`${label}: ${value}`))),
       "",
     ];

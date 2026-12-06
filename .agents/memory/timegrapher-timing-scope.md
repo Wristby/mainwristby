@@ -9,11 +9,11 @@ The user said the Timegrapher integration will be run locally, used only by them
 
 **How to apply:** Scope timing integration decisions to this private, personal use case. Do not expand the work for public distribution unless the user asks.
 
-The timing printout targets an 80 mm thermal receipt printer and uses English labels with the WRISTBY logo.
+The timing printout targets a 57 mm thermal receipt roll on a SAM4S GIANT-100 and uses English labels with the WRISTBY logo.
 
-**Why:** The user specified 80 mm thermal paper and asked for the timing results to print in English with the logo at the top.
+**Why:** The user changed the requested roll size to 57 mm after testing the receipt and asked to optimize the printout for it.
 
-**How to apply:** Keep the receipt layout within 80 mm and verify the final fit on the actual printer when available.
+**How to apply:** Keep the image receipt within the GIANT-100's 58 mm paper path at 180 dpi; wrap text for the narrower roll and verify the result on the actual printer.
 
 For Omega Co-Axial presets, keep movement-specific lift-angle data separate from settings required by named timing-machine models. Preserve existing editable values when sources conflict or do not verify a field, and label lower-confidence references clearly.
 
