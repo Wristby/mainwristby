@@ -32,7 +32,7 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
-import { Loader2, ArrowLeft, Trash2, Pencil, Archive, Calendar as CalendarIcon, Box, FileText, Check, Wrench, Plus, Sparkles, Copy, ChevronDown, Watch, ClipboardList, Coins, ShieldCheck, MessageCircle, Timer } from "lucide-react";
+import { Loader2, ArrowLeft, Trash2, Pencil, Archive, Calendar as CalendarIcon, Box, FileText, Check, Wrench, Plus, Sparkles, Copy, ChevronDown, Watch, ClipboardList, Coins, ShieldCheck, Timer } from "lucide-react";
 import { differenceInDays, format, startOfDay, parseISO } from "date-fns";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
@@ -113,7 +113,6 @@ const WATCH_DETAILS_SECTIONS = [
   { id: "sale", label: "Warranty", icon: ShieldCheck },
   { id: "notes", label: "Notes & tools", icon: FileText },
   { id: "ai", label: "AI", icon: Sparkles },
-  { id: "reddit", label: "Reddit", icon: MessageCircle },
   { id: "timing", label: "Timing", icon: Timer },
 ] as const satisfies readonly WatchDetailsSection[];
 
@@ -1359,6 +1358,7 @@ export default function InventoryDetail() {
               toast({ title: "Price corrected", description: "The historical price entry was updated." });
             }}
           />}
+          {activeSection === "watch" && <QuickEstimate initialBuyPriceCents={item.purchasePrice} />}
 
           {activeSection === "sale" && (
             <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
@@ -1433,6 +1433,7 @@ export default function InventoryDetail() {
               )}
             </CardContent>
           </Card>}
+          {activeSection === "notes" && <RedditListingTab key={item.id} item={item} formatCurrency={formatCurrency} />}
 
           {/* Movement Specs Card */}
           {activeSection === "ai" && <Card className="border-slate-200 bg-white shadow-sm" data-testid="card-movement-specs">
@@ -1657,8 +1658,6 @@ export default function InventoryDetail() {
             </CardContent>
           </Card>}
 
-          {activeSection === "notes" && <QuickEstimate initialBuyPriceCents={item.purchasePrice} />}
-          {activeSection === "reddit" && <RedditListingTab key={item.id} item={item} formatCurrency={formatCurrency} />}
           {activeSection === "timing" && <TimingTab item={item} />}
         </div>
       </div>
