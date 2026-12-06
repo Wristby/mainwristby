@@ -436,8 +436,8 @@ export function TimingTab({ item }: Props) {
             <meta name="viewport" content="width=device-width, initial-scale=1">
             <title>WRISTBY Watch Timing Record</title>
             <style>
-              @page { size: 57mm auto; margin: 0; }
-              html, body { width: 57mm; margin: 0; padding: 0; background: #fff; }
+              @page { margin: 0; }
+              html, body { margin: 0; padding: 0; background: #fff; }
               body { text-align: center; }
               img { display: block; width: 50.8mm; height: auto; margin: 0 auto; image-rendering: auto; }
               @media screen { body { padding: 12px; } }
