@@ -877,6 +877,12 @@ export default function InventoryDetail() {
                   listedDatePopover={{ open: isDateListedOpen, onOpenChange: setIsDateListedOpen }}
                 />
 
+                <WarrantyFields
+                  form={form}
+                  showWarrantyDetails={showWarrantyDetails}
+                  setShowWarrantyDetails={setShowWarrantyDetails}
+                />
+
                 <SaleDetailsFields
                   form={form}
                   platforms={SOLD_ON_OPTIONS}
@@ -896,12 +902,6 @@ export default function InventoryDetail() {
                     form.setValue("soldTo", value.name, { shouldDirty: true });
                   }}
                   soldDatePopover={{ open: isDateSoldOpen, onOpenChange: setIsDateSoldOpen }}
-                />
-
-                <WarrantyFields
-                  form={form}
-                  showWarrantyDetails={showWarrantyDetails}
-                  setShowWarrantyDetails={setShowWarrantyDetails}
                 />
 
                 <ServiceMaintenanceFields
