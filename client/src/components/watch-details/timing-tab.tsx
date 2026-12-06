@@ -191,7 +191,6 @@ async function renderReceiptBitmap(item: InventoryItem, measurement: PrintableRe
     ["Lift angle", `${measurement.liftAngleDegrees.toFixed(1)}°`],
     ["Date", format(new Date(measurement.measuredAt), "dd MMM yyyy")],
     ["Time", format(new Date(measurement.measuredAt), "HH:mm:ss")],
-    ["Capture", `${Math.round(measurement.durationSeconds)} sec`],
   ];
   for (const [label, value] of rows) {
     context.font = "12px Arial, Helvetica, sans-serif";
@@ -489,7 +488,6 @@ export function TimingTab({ item }: Props) {
       ["Lift angle", `${measurement.liftAngleDegrees.toFixed(1)} deg`],
       ["Date", format(new Date(measurement.measuredAt), "dd MMM yyyy")],
       ["Time", format(new Date(measurement.measuredAt), "HH:mm:ss")],
-      ["Capture", `${Math.round(measurement.durationSeconds)} sec`],
     ];
     const lines = [
       "WRISTBY",
