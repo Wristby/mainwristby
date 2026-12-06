@@ -32,7 +32,7 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
-import { Loader2, ArrowLeft, Trash2, Pencil, Archive, Calendar as CalendarIcon, Box, FileText, Check, Wrench, Plus, Sparkles, Copy, ChevronDown, Watch, ClipboardList, Coins, ShieldCheck, Timer } from "lucide-react";
+import { Loader2, ArrowLeft, Trash2, Pencil, Archive, Calendar as CalendarIcon, Box, FileText, Check, Wrench, Plus, Sparkles, Copy, ChevronDown, Watch, ClipboardList, Coins, ShieldCheck, MessageCircle, Timer } from "lucide-react";
 import { differenceInDays, format, startOfDay, parseISO } from "date-fns";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
@@ -62,6 +62,7 @@ import { BuyerContactCard } from "@/components/watch-details/buyer-contact-card"
 import { WatchWarrantySummary } from "@/components/watch-details/warranty-summary";
 import { SalesHistoryCard } from "@/components/watch-details/sales-history-card";
 import { ServiceHistoryCard } from "@/components/watch-details/service-history-card";
+import { RedditListingTab } from "@/components/watch-details/reddit-listing-tab";
 import { TimingTab } from "@/components/watch-details/timing-tab";
 import { OverviewSummary } from "@/components/watch-details/overview-summary";
 import { SectionTabs, type WatchDetailsSection } from "@/components/watch-details/section-tabs";
@@ -112,6 +113,7 @@ const WATCH_DETAILS_SECTIONS = [
   { id: "sale", label: "Warranty", icon: ShieldCheck },
   { id: "notes", label: "Notes & tools", icon: FileText },
   { id: "ai", label: "AI", icon: Sparkles },
+  { id: "reddit", label: "Reddit", icon: MessageCircle },
   { id: "timing", label: "Timing", icon: Timer },
 ] as const satisfies readonly WatchDetailsSection[];
 
@@ -1656,6 +1658,7 @@ export default function InventoryDetail() {
           </Card>}
 
           {activeSection === "notes" && <QuickEstimate initialBuyPriceCents={item.purchasePrice} />}
+          {activeSection === "reddit" && <RedditListingTab key={item.id} item={item} formatCurrency={formatCurrency} />}
           {activeSection === "timing" && <TimingTab item={item} />}
         </div>
       </div>

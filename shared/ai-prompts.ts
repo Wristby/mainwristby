@@ -8,3 +8,13 @@ Year: {{year}}
 Condition: {{condition}}
 Original box: {{box}}
 Papers/cards: {{papers}}`;
+
+export const DEFAULT_REDDIT_DESCRIPTION_PROMPT = `Write one concise, factual paragraph for the description portion of a Reddit r/Watchexchange sale post. Use a natural, straightforward seller voice. Focus on the supplied watch identity, year, condition, and included accessories. Do not invent movement, dial, service history, provenance, authenticity, shipping, or payment claims. Do not include a price because it is added separately.
+
+Brand: {{brand}}
+Model: {{model}}
+Reference: {{referenceNumber}}
+Year: {{year}}
+Condition: {{condition}}
+Original box: {{box}}
+Papers/cards: {{papers}}`;

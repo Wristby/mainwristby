@@ -3,7 +3,7 @@ import { useEffect, useRef } from "react";
 import { queryClient, apiJson } from "@/lib/queryClient";
 import { refreshData } from "@/lib/refresh-data";
 import { DEFAULT_WARRANTY_MONTHS, normalizeWarrantyMonths } from "@shared/warranty";
-import { DEFAULT_LISTING_TITLE_PROMPT } from "@shared/ai-prompts";
+import { DEFAULT_LISTING_TITLE_PROMPT, DEFAULT_REDDIT_DESCRIPTION_PROMPT } from "@shared/ai-prompts";
 import { DEFAULT_CHRONO24_LISTING_ALERT_DAYS } from "@shared/chrono24-listings";
 
 export type QuickEstimatePlatformFee = {
@@ -34,6 +34,7 @@ export interface AppSettings {
   ai_model: string;
   ai_listing_title_prompt_template: string;
   ai_prompt_template: string;
+  ai_reddit_prompt_template: string;
   ai_movement_prompt_template: string;
   ai_instagram_prompt_template: string;
   inventory_export_columns: string[];
@@ -86,6 +87,7 @@ const DEFAULTS: AppSettings = {
   ai_model: "gemini-3.5-flash-lite",
   ai_listing_title_prompt_template: DEFAULT_LISTING_TITLE_PROMPT,
   ai_prompt_template: "",
+  ai_reddit_prompt_template: DEFAULT_REDDIT_DESCRIPTION_PROMPT,
   ai_movement_prompt_template: "",
   ai_instagram_prompt_template: "",
   inventory_export_columns: [],

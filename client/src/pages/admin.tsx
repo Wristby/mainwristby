@@ -888,6 +888,17 @@ export default function Admin() {
               />
             </div>
             <div>
+              <Label className="text-sm font-semibold text-slate-700">Reddit First Comment Description Prompt</Label>
+              <p className="text-xs text-slate-400 mt-1 mb-2">
+                Controls the generated description in the Reddit first comment. Available placeholders: {"{{brand}}"}, {"{{model}}"}, {"{{referenceNumber}}"}, {"{{year}}"}, {"{{condition}}"}, {"{{box}}"}, {"{{papers}}"}.
+              </p>
+              <PromptEditor
+                value={settings.ai_reddit_prompt_template}
+                onSave={(v) => saveSetting("ai_reddit_prompt_template", v)}
+                testId="reddit-description"
+              />
+            </div>
+            <div>
               <Label className="text-sm font-semibold text-slate-700">Movement Specs Prompt</Label>
               <p className="text-xs text-slate-400 mt-1 mb-2">
                 Available placeholders: {"{{brand}}"}, {"{{referenceNumber}}"}

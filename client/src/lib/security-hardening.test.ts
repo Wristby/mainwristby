@@ -237,6 +237,56 @@ describe("AI secret isolation", () => {
     expect(providerPrompt).toContain("Custom listing description instructions.");
     expect(providerPrompt).toContain('Explicitly use the exact phrase "Full Set"');
   });
+
+  it("generates a Reddit description from its adjustable prompt and only public watch details", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "isolated-dummy-ai-key");
+    fixture.settings.ai_reddit_prompt_template =
+      "Reddit style. {{brand}} {{model}} ref={{referenceNumber}} year={{year}} condition={{condition}} box={{box}} papers={{papers}}";
+    const app = express();
+    app.use(express.json());
+    await registerRoutes(createServer(app), app);
+    const url = await serve(app);
+    const login = await fetch(`${url}/api/login`, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ username: "test-account", password: "correct-test-password" }),
+    });
+    const cookie = login.headers.get("set-cookie")!.split(";")[0];
+    const request = globalThis.fetch;
+    const providerFetch = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(JSON.stringify({
+      candidates: [{ content: { parts: [{ text: "A clean, factual description for the listing." }] } }],
+    }), { status: 200, headers: { "Content-Type": "application/json" } }));
+
+    const response = await request(`${url}/api/ai/generate-reddit-description`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: cookie },
+      body: JSON.stringify({
+        brand: "Cartier", model: "Santos", referenceNumber: "WSSA0023",
+        year: 2022, condition: "Excellent", box: true, papers: false,
+        serialNumber: "PRIVATE-SERIAL", purchasePrice: 999999,
+      }),
+    });
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ description: "A clean, factual description for the listing." });
+    const providerPrompt = JSON.parse(String(providerFetch.mock.calls[0][1]?.body)).contents[0].parts[0].text;
+    expect(providerPrompt).toContain("Reddit style. Cartier Santos ref=WSSA0023 year=2022 condition=Excellent box=Yes papers=No");
+    expect(providerPrompt).toContain("Do not include a price, serial number, purchase cost");
+    expect(providerPrompt).not.toContain("PRIVATE-SERIAL");
+    expect(providerPrompt).not.toContain("999999");
+  });
+
+  it("requires authentication for Reddit description generation", async () => {
+    const app = express();
+    app.use(express.json());
+    await registerRoutes(createServer(app), app);
+    const url = await serve(app);
+    const response = await fetch(`${url}/api/ai/generate-reddit-description`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ brand: "Cartier", model: "Santos" }),
+    });
+    expect(response.status).toBe(401);
+  });
 });
 
 describe("persistent login throttling", () => {
