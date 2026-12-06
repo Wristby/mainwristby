@@ -402,15 +402,6 @@ export function SaleDetailsFields({
           <MoneyField form={form} name="platformFees" label="Platform Fees" />
           <MoneyField form={form} name="shippingFee" label="Shipping Fee" placeholder="0,00" />
           <MoneyField form={form} name="insuranceFee" label="Insurance Fee" placeholder="0,00" />
-          <SaleBuyerFields
-            value={buyerDraft}
-            clients={clients || []}
-            loading={clientsLoading}
-            unavailable={clientsUnavailable}
-            dirty={buyerDirty}
-            error={buyerError}
-            onChange={onBuyerChange}
-          />
           <div className="space-y-2">
             <Label>Date Sold</Label>
             <Popover open={soldDatePopover.open} onOpenChange={soldDatePopover.onOpenChange}>
@@ -429,6 +420,15 @@ export function SaleDetailsFields({
               </PopoverContent>
             </Popover>
           </div>
+          <SaleBuyerFields
+            value={buyerDraft}
+            clients={clients || []}
+            loading={clientsLoading}
+            unavailable={clientsUnavailable}
+            dirty={buyerDirty}
+            error={buyerError}
+            onChange={onBuyerChange}
+          />
         </div>
       )}
     </div>
