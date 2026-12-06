@@ -32,7 +32,7 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
-import { Loader2, ArrowLeft, Trash2, Pencil, Archive, Calendar as CalendarIcon, Box, FileText, Check, Wrench, Plus, Sparkles, Copy, ChevronDown, Watch, ClipboardList, Coins, ShieldCheck, Timer } from "lucide-react";
+import { Loader2, ArrowLeft, Trash2, Pencil, Archive, Calendar as CalendarIcon, Box, FileText, Check, Wrench, Plus, Sparkles, Copy, ChevronDown, Watch, ClipboardList, Coins, ShieldCheck, MessageCircle, Timer } from "lucide-react";
 import { differenceInDays, format, startOfDay, parseISO } from "date-fns";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
@@ -111,7 +111,7 @@ const WATCH_DETAILS_SECTIONS = [
   { id: "watch", label: "Watch details", icon: ClipboardList },
   { id: "financials", label: "Financials", icon: Coins },
   { id: "sale", label: "Warranty", icon: ShieldCheck },
-  { id: "notes", label: "Notes & Reddit", icon: FileText },
+  { id: "reddit", label: "Reddit", icon: MessageCircle },
   { id: "ai", label: "AI", icon: Sparkles },
   { id: "timing", label: "Timing", icon: Timer },
 ] as const satisfies readonly WatchDetailsSection[];
@@ -997,6 +997,71 @@ export default function InventoryDetail() {
                 isLoading={clientsLoading}
                 isUnavailable={clientsUnavailable}
               />
+              <Card className="border-slate-200 bg-white shadow-sm">
+                <CardHeader className="pb-3">
+                  <div className="flex items-center justify-between">
+                    <CardTitle className="text-lg text-slate-900">Notes</CardTitle>
+                    {!isEditingNotes && (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => setIsEditingNotes(true)}
+                        data-testid="button-edit-notes"
+                        className="text-slate-400 hover:text-emerald-700 h-7 w-7 p-0"
+                      >
+                        <Pencil className="w-3.5 h-3.5" />
+                      </Button>
+                    )}
+                  </div>
+                </CardHeader>
+                <CardContent>
+                  {isEditingNotes ? (
+                    <div className="space-y-2">
+                      <Textarea
+                        value={notesValue}
+                        onChange={(e) => setNotesValue(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Escape") { setIsEditingNotes(false); setNotesValue(item.notes || ""); }
+                          if (e.key === "Enter" && e.ctrlKey) handleSaveNotes();
+                        }}
+                        className="bg-white border-slate-200 min-h-[6rem] text-sm resize-none"
+                        placeholder="Add any notes about this watch…"
+                        autoFocus
+                        data-testid="textarea-notes-inline"
+                      />
+                      <div className="flex gap-2 justify-end">
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => { setIsEditingNotes(false); setNotesValue(item.notes || ""); }}
+                          disabled={isSavingNotes}
+                          data-testid="button-cancel-notes"
+                          className="text-slate-500 hover:text-slate-700"
+                        >
+                          Cancel
+                        </Button>
+                        <Button
+                          size="sm"
+                          onClick={handleSaveNotes}
+                          disabled={isSavingNotes}
+                          data-testid="button-save-notes"
+                          className="bg-emerald-600 hover:bg-emerald-700 text-white"
+                        >
+                          {isSavingNotes ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : "Save"}
+                        </Button>
+                      </div>
+                    </div>
+                  ) : (
+                    <div
+                      className="text-sm text-slate-600 whitespace-pre-wrap min-h-[4rem] cursor-pointer rounded-md hover:bg-slate-50 p-1 -m-1 transition-colors"
+                      onClick={() => setIsEditingNotes(true)}
+                      data-testid="text-notes-display"
+                    >
+                      {item.notes || <span className="text-slate-400 italic">Click to add a note…</span>}
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
             </>
           )}
 
@@ -1368,72 +1433,7 @@ export default function InventoryDetail() {
 
           {activeSection === "sale" && <SalesHistoryCard item={item} />}
 
-          {activeSection === "notes" && <Card className="border-slate-200 bg-white shadow-sm">
-            <CardHeader className="pb-3">
-              <div className="flex items-center justify-between">
-                <CardTitle className="text-lg text-slate-900">Notes</CardTitle>
-                {!isEditingNotes && (
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    onClick={() => setIsEditingNotes(true)}
-                    data-testid="button-edit-notes"
-                    className="text-slate-400 hover:text-emerald-700 h-7 w-7 p-0"
-                  >
-                    <Pencil className="w-3.5 h-3.5" />
-                  </Button>
-                )}
-              </div>
-            </CardHeader>
-            <CardContent>
-              {isEditingNotes ? (
-                <div className="space-y-2">
-                  <Textarea
-                    value={notesValue}
-                    onChange={(e) => setNotesValue(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Escape") { setIsEditingNotes(false); setNotesValue(item.notes || ""); }
-                      if (e.key === "Enter" && e.ctrlKey) handleSaveNotes();
-                    }}
-                    className="bg-white border-slate-200 min-h-[6rem] text-sm resize-none"
-                    placeholder="Add any notes about this watch…"
-                    autoFocus
-                    data-testid="textarea-notes-inline"
-                  />
-                  <div className="flex gap-2 justify-end">
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => { setIsEditingNotes(false); setNotesValue(item.notes || ""); }}
-                      disabled={isSavingNotes}
-                      data-testid="button-cancel-notes"
-                      className="text-slate-500 hover:text-slate-700"
-                    >
-                      Cancel
-                    </Button>
-                    <Button
-                      size="sm"
-                      onClick={handleSaveNotes}
-                      disabled={isSavingNotes}
-                      data-testid="button-save-notes"
-                      className="bg-emerald-600 hover:bg-emerald-700 text-white"
-                    >
-                      {isSavingNotes ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : "Save"}
-                    </Button>
-                  </div>
-                </div>
-              ) : (
-                <div
-                  className="text-sm text-slate-600 whitespace-pre-wrap min-h-[4rem] cursor-pointer rounded-md hover:bg-slate-50 p-1 -m-1 transition-colors"
-                  onClick={() => setIsEditingNotes(true)}
-                  data-testid="text-notes-display"
-                >
-                  {item.notes || <span className="text-slate-400 italic">Click to add a note…</span>}
-                </div>
-              )}
-            </CardContent>
-          </Card>}
-          {activeSection === "notes" && <RedditListingTab key={item.id} item={item} formatCurrency={formatCurrency} />}
+          {activeSection === "reddit" && <RedditListingTab key={item.id} item={item} formatCurrency={formatCurrency} />}
 
           {/* Movement Specs Card */}
           {activeSection === "ai" && <Card className="border-slate-200 bg-white shadow-sm" data-testid="card-movement-specs">
