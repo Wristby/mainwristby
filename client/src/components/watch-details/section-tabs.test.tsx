@@ -7,7 +7,7 @@ const sections = [
   { id: "watch", label: "Watch details", icon: Watch },
   { id: "financials", label: "Financials", icon: Watch },
   { id: "sale", label: "Warranty", icon: Watch },
-  { id: "notes", label: "Notes & tools", icon: Watch },
+  { id: "notes", label: "Notes & Reddit", icon: Watch },
   { id: "ai", label: "AI", icon: Watch },
   { id: "timing", label: "Timing", icon: Watch },
 ] as const;

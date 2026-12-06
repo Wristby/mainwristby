@@ -111,7 +111,7 @@ const WATCH_DETAILS_SECTIONS = [
   { id: "watch", label: "Watch details", icon: ClipboardList },
   { id: "financials", label: "Financials", icon: Coins },
   { id: "sale", label: "Warranty", icon: ShieldCheck },
-  { id: "notes", label: "Notes & tools", icon: FileText },
+  { id: "notes", label: "Notes & Reddit", icon: FileText },
   { id: "ai", label: "AI", icon: Sparkles },
   { id: "timing", label: "Timing", icon: Timer },
 ] as const satisfies readonly WatchDetailsSection[];
