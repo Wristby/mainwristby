@@ -547,14 +547,6 @@ export function TimingTab({ item }: Props) {
           </div>
         </CardHeader>
         <CardContent className="space-y-6">
-          <div className="flex items-start gap-3 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950">
-            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-            <p>
-              <strong>Accuracy limitation:</strong> this analyzer uses a Swiss-lever model and has no verified Co‑Axial analysis mode.
-              An Omega preset supplies beat rate and lift-angle values only; it does not change the signal model to a Co‑Axial or machine-specific one.
-              For Co‑Axial movements, treat amplitude and beat error as unverified reference values, not service readings.
-            </p>
-          </div>
           <section className="rounded-xl border border-[#dce5df] bg-white p-4 sm:p-5">
             <div className="mb-4 flex items-center gap-2">
               <Timer className="h-4 w-4 text-emerald-700" />
