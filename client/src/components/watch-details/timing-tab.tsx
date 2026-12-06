@@ -153,6 +153,9 @@ async function renderReceiptBitmap(item: InventoryItem, measurement: PrintableRe
   context.textAlign = "center";
   context.fillText("WRISTBY", logicalWidth / 2, y);
   y += 19;
+  context.font = "10px Arial, Helvetica, sans-serif";
+  context.fillText("www.wristby.com", logicalWidth / 2, y);
+  y += 15;
   context.font = "bold 9px Arial, Helvetica, sans-serif";
   context.fillText("WATCH TIMING RECORD", logicalWidth / 2, y);
   y += 17;
@@ -165,7 +168,7 @@ async function renderReceiptBitmap(item: InventoryItem, measurement: PrintableRe
     y += 17;
   }
   context.font = "10px Arial, Helvetica, sans-serif";
-  const reference = `Reference ${item.referenceNumber || "—"}${item.serialNumber ? ` · Serial ${item.serialNumber}` : ""}`;
+  const reference = `Reference ${item.referenceNumber || "—"}`;
   for (const line of wrapCanvasText(context, reference, logicalWidth - padding * 2)) {
     context.fillText(line, padding, y);
     y += 13;
@@ -203,22 +206,6 @@ async function renderReceiptBitmap(item: InventoryItem, measurement: PrintableRe
     context.moveTo(padding, y - 3);
     context.lineTo(logicalWidth - padding, y - 3);
     context.stroke();
-  }
-
-  y += 6;
-  context.font = "9px Arial, Helvetica, sans-serif";
-  context.textAlign = "center";
-  const footerLines = [
-    `${measurement.sampleRateHz.toLocaleString("en-US")} Hz microphone input`,
-    `Beat error: ${formatBeatErrorSource(measurement.beatErrorSource)}`,
-    "Reference only: Co-Axial escapements are not supported.",
-    ...(measurement.watchHeard ? [] : ["Beat not confirmed in this capture"]),
-  ];
-  for (const text of footerLines) {
-    for (const line of wrapCanvasText(context, text, logicalWidth - padding * 2)) {
-      context.fillText(line, logicalWidth / 2, y);
-      y += 12;
-    }
   }
 
   const output = document.createElement("canvas");
@@ -505,18 +492,14 @@ export function TimingTab({ item }: Props) {
       ["Capture", `${Math.round(measurement.durationSeconds)} sec`],
     ];
     const lines = [
-      "WRISTBY - WATCH TIMING RECORD",
+      "WRISTBY",
+      "www.wristby.com",
+      "WATCH TIMING RECORD",
       "",
       ...wrapPlainText(toPlainText(watchName)),
       ...wrapPlainText(toPlainText(reference)),
-      ...(item.serialNumber ? wrapPlainText(toPlainText(`Serial: ${item.serialNumber}`)) : []),
       "------------------------------------------",
       ...rows.flatMap(([label, value]) => wrapPlainText(toPlainText(`${label}: ${value}`))),
-      "------------------------------------------",
-      `${measurement.sampleRateHz.toLocaleString("en-US")} Hz microphone input`,
-      `Beat error: ${formatBeatErrorSource(measurement.beatErrorSource)}`,
-      "Reference only: Co-Axial escapements are not supported.",
-      ...(!measurement.watchHeard ? ["Beat not confirmed in this capture"] : []),
       "",
     ];
     const file = new Blob([lines.join("\n")], { type: "text/plain;charset=utf-8" });
