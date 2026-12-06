@@ -15,11 +15,11 @@ The timing printout targets a 57 mm thermal receipt roll on a SAM4S GIANT-100 an
 
 **How to apply:** Keep the image receipt within the GIANT-100's 58 mm paper path at 180 dpi; wrap text for the narrower roll and verify the result on the actual printer.
 
-The current macOS printer queue exposes only an 80 × 200 mm paper size while the user loads 57 mm stock; the image receipt is sized to the queue width to use more of the physical roll.
+The current macOS printer queue exposes only an 80 × 200 mm paper size while the user loads 57 mm stock; an 80 mm image caused printing to stop, so the app stays at a safe 50.8 mm image width until custom media is configured.
 
-**Why:** The user reported that the 57 mm output occupied only about half the roll and that no narrower paper size was available.
+**Why:** The user reported that the 57 mm output occupied only about half the roll, no narrower size was available, and widening the image to 80 mm stopped printing.
 
-**How to apply:** If a true 57/58 mm custom size becomes available, retarget the image to that width. Avoid forcing an automatic roll height, which previously stopped printing.
+**How to apply:** Keep the known-working 50.8 mm width until a 57/58 mm custom size is configured. Avoid forcing an automatic roll height or an 80 mm image width, which stopped printing.
 
 For Omega Co-Axial presets, keep movement-specific lift-angle data separate from settings required by named timing-machine models. Preserve existing editable values when sources conflict or do not verify a field, and label lower-confidence references clearly.
 
