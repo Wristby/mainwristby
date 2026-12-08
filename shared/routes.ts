@@ -328,6 +328,16 @@ export const api = {
         404: errorSchemas.notFound,
       },
     },
+    clearProceeds: {
+      method: "PATCH" as const,
+      path: "/api/sales/:saleId/clear-proceeds",
+      responses: {
+        200: z.custom<InventorySale>(),
+        400: errorSchemas.validation,
+        404: errorSchemas.notFound,
+        409: errorSchemas.validation,
+      },
+    },
     createReturn: {
       method: "POST" as const,
       path: "/api/sales/:saleId/returns",

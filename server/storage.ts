@@ -55,6 +55,10 @@ export class ReturnCaseError extends Error {
   constructor(message: string, public status: number) { super(message); }
 }
 
+export class SaleProceedsClearError extends Error {
+  constructor(message: string, public status: number) { super(message); }
+}
+
 type CreateInventoryReturn = Pick<InventoryReturn, "requestDate" | "reason">;
 type UpdateInventoryReturn = Partial<Omit<InventoryReturn,
   "id" | "saleId" | "createdAt" | "updatedAt" | "cogsRestoredCents" | "completedDate"
@@ -126,6 +130,7 @@ export interface IStorage {
   createInventoryItem(item: InsertInventory, saleBuyer?: SaleBuyerInput): Promise<InventoryItem>;
   updateInventoryItem(id: number, updates: UpdateInventoryRequest, saleBuyer?: SaleBuyerInput): Promise<InventoryItem>;
   getSales(inventoryId?: number): Promise<InventorySaleWithReturns[]>;
+  manuallyClearSaleProceeds(saleId: number): Promise<InventorySale>;
   createInventoryReturn(saleId: number, input: CreateInventoryReturn): Promise<InventoryReturn>;
   updateInventoryReturn(id: number, updates: UpdateInventoryReturn): Promise<InventoryReturn>;
   updateMovementSpecs(id: number, specs: Record<string, string>): Promise<InventoryItem>;
@@ -657,6 +662,31 @@ export class DatabaseStorage implements IStorage {
       returnsBySale.set(record.saleId, group);
     }
     return currentSaleRows.map(sale => ({ ...sale, returns: returnsBySale.get(sale.id) ?? [] }));
+  }
+
+  async manuallyClearSaleProceeds(saleId: number): Promise<InventorySale> {
+    return db.transaction(async tx => {
+      const [sale] = await tx.select().from(inventorySales)
+        .where(eq(inventorySales.id, saleId)).for("update");
+      if (!sale) throw new SaleProceedsClearError("Sale record not found.", 404);
+      if (sale.manuallyClearedAt) {
+        throw new SaleProceedsClearError("These proceeds have already been manually cleared.", 409);
+      }
+      const proceedsCents = sale.salePrice - sale.platformFees;
+      if (sale.salePrice <= 0 || sale.platformFees < 0 || proceedsCents < 0) {
+        throw new SaleProceedsClearError("This sale needs its price and platform fees checked before clearing.", 409);
+      }
+      const returnRecords = await tx.select().from(inventoryReturns)
+        .where(eq(inventoryReturns.saleId, saleId));
+      if (returnRecords.some(record => !["cancelled", "declined"].includes(record.status))) {
+        throw new SaleProceedsClearError("Proceeds cannot be cleared while this sale has an active or completed return.", 409);
+      }
+      const [updated] = await tx.update(inventorySales)
+        .set({ manuallyClearedAt: new Date(), updatedAt: new Date() })
+        .where(eq(inventorySales.id, saleId))
+        .returning();
+      return updated;
+    });
   }
 
   async createInventoryReturn(saleId: number, input: CreateInventoryReturn): Promise<InventoryReturn> {

@@ -28,6 +28,7 @@
     "0023_chrono24_listings.sql",
     "0024_chrono24_listing_notes.sql",
     "0025_chrono24_listing_age_date.sql",
-    "0026_chrono24_listing_resale_estimate.sql"
+    "0026_chrono24_listing_resale_estimate.sql",
+    "0027_manual_sale_proceeds_clear.sql"
   ]
 }

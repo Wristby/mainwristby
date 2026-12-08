@@ -32,6 +32,7 @@ const sale = (overrides: Partial<InventorySaleWithReturns> = {}): InventorySaleW
   trackingNumber: null,
   dateShipped: null,
   deliveredDate: "2026-03-02",
+  manuallyClearedAt: null,
   purchaseDateSnapshot: null,
   dateListedSnapshot: null,
   purchasePriceSnapshot: 700_000,
@@ -91,6 +92,23 @@ describe("SaleAvailabilityCard", () => {
       <SaleAvailabilityCard summary={summary} isLoading={false} isError={false} formatCurrency={formatCurrency} />,
     );
     expect(emptyHtml).toContain("No sale proceeds to track yet");
+  });
+
+  it("offers manual clearing beside proceeds awaiting delivery and return release", () => {
+    const summary = calculateSaleAvailability([
+      sale({ id: 1, deliveredDate: null }),
+      sale({ id: 2, deliveredDate: "2026-03-02" }),
+    ], new Date("2026-03-10T12:00:00.000Z"));
+    const html = renderToStaticMarkup(
+      <SaleAvailabilityCard
+        summary={summary}
+        isLoading={false}
+        isError={false}
+        formatCurrency={formatCurrency}
+        onManualClear={() => {}}
+      />,
+    );
+    expect(html.match(/Mark cleared/g)).toHaveLength(2);
   });
 
   it("renders only the quick-glance summary in compact mode", () => {

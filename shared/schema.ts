@@ -275,6 +275,7 @@ export const inventorySales = pgTable("inventory_sales", {
   trackingNumber: text("tracking_number"),
   dateShipped: timestamp("date_shipped"),
   deliveredDate: date("delivered_date", { mode: "string" }),
+  manuallyClearedAt: timestamp("manually_cleared_at", { withTimezone: true }),
   purchaseDateSnapshot: timestamp("purchase_date_snapshot"),
   dateListedSnapshot: timestamp("date_listed_snapshot"),
   purchasePriceSnapshot: integer("purchase_price_snapshot").notNull().default(0),

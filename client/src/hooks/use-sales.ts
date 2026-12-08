@@ -1,12 +1,32 @@
 import { api } from "@shared/routes";
 import type { InventorySaleWithReturns } from "@shared/sales-lifecycle";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { buildUrl } from "@shared/routes";
+import { apiJson } from "@/lib/queryClient";
 
 export const salesQueryKey = [api.sales.list.path] as const;
 
 export function useSales() {
   return useQuery<InventorySaleWithReturns[]>({
     queryKey: [...salesQueryKey],
+  });
+}
+
+export function useManuallyClearSaleProceeds() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (saleId: number) => {
+      const url = buildUrl(api.sales.clearProceeds.path, { saleId });
+      return apiJson(
+        api.sales.clearProceeds.method,
+        url,
+        undefined,
+        api.sales.clearProceeds.responses[200],
+      );
+    },
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: [...salesQueryKey] });
+    },
   });
 }
 

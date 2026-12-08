@@ -27,6 +27,7 @@ const sale = (overrides: Partial<InventorySale> = {}): InventorySaleWithReturns 
   trackingNumber: "TRACK",
   dateShipped: null,
   deliveredDate: null,
+  manuallyClearedAt: null,
   purchaseDateSnapshot: new Date("2025-11-10T00:00:00.000Z"),
   dateListedSnapshot: new Date("2025-11-15T00:00:00.000Z"),
   purchasePriceSnapshot: 700_000,
@@ -80,6 +81,28 @@ describe("sale availability", () => {
     expect(result.availableCents).toBe(0);
     expect(result.totalTrackedCents).toBe(935_000);
     expect(result.totalTrackedSaleCount).toBe(1);
+  });
+
+  it("puts manually cleared proceeds in the available total even without a delivery date", () => {
+    const result = calculateSaleAvailability([
+      sale({ manuallyClearedAt: new Date("2026-03-10T12:00:00.000Z") }),
+    ], now);
+    expect(result.awaitingDelivery).toHaveLength(0);
+    expect(result.available).toMatchObject([{ state: "available", manuallyCleared: true, proceedsCents: 935_000 }]);
+    expect(result.availableCents).toBe(935_000);
+    expect(result.totalTrackedCents).toBe(935_000);
+  });
+
+  it("does not let a manual clear override an active return case", () => {
+    const result = calculateSaleAvailability([
+      sale({
+        manuallyClearedAt: new Date("2026-03-10T12:00:00.000Z"),
+        returns: [returnCase("requested")],
+      }),
+    ], now);
+    expect(result.returnExcludedCount).toBe(1);
+    expect(result.available).toHaveLength(0);
+    expect(result.totalTrackedCents).toBe(0);
   });
 
   it("includes sold watches without tracking numbers before and after delivery", () => {

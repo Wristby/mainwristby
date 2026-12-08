@@ -48,6 +48,7 @@ const sale = (receivedDate: string | null): InventorySaleWithReturns => ({
   trackingNumber: null,
   dateShipped: null,
   deliveredDate: "2026-03-02",
+    manuallyClearedAt: null,
   purchaseDateSnapshot: null,
   dateListedSnapshot: null,
   purchasePriceSnapshot: 700_000,

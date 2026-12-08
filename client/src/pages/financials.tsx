@@ -1,6 +1,6 @@
 import { useExpenses, useCreateExpense, useUpdateExpense, useDeleteExpense } from "@/hooks/use-expenses";
 import { useInventory } from "@/hooks/use-inventory";
-import { useSales } from "@/hooks/use-sales";
+import { useManuallyClearSaleProceeds, useSales } from "@/hooks/use-sales";
 import { calculateWatchCostBreakdown } from "@shared/watch-financials";
 import { calculateSaleAvailability } from "@shared/sale-availability";
 import { getSoldDate } from "@shared/sold-date";
@@ -154,6 +154,7 @@ export default function Financials() {
     isError: inventoryError,
   } = useInventory(undefined, true);
   const { data: sales, isLoading: salesLoading, isError: salesError } = useSales();
+  const clearSaleProceeds = useManuallyClearSaleProceeds();
   const amsterdamNow = useAmsterdamClock();
   const { toast } = useToast();
 
@@ -1008,6 +1009,15 @@ export default function Financials() {
         isLoading={salesLoading}
         isError={salesError}
         formatCurrency={formatCurrency}
+        onManualClear={(saleId) => clearSaleProceeds.mutate(saleId, {
+          onSuccess: () => toast({ title: "Proceeds marked as cleared" }),
+          onError: (error) => toast({
+            title: "Could not clear proceeds",
+            description: error instanceof Error ? error.message : "Please try again.",
+            variant: "destructive",
+          }),
+        })}
+        clearingSaleId={clearSaleProceeds.isPending ? clearSaleProceeds.variables : null}
       />
       <Card className="bg-white border-slate-200">
         <CardContent className="pt-6">

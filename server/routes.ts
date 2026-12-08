@@ -2,7 +2,7 @@ import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { randomUUID } from "node:crypto";
 import { setupAuth, isAuthenticated } from "./auth";
-import { storage, SaleBuyerSaveError, NotebookSnapshotError, ReturnCaseError } from "./storage";
+import { storage, SaleBuyerSaveError, NotebookSnapshotError, ReturnCaseError, SaleProceedsClearError } from "./storage";
 import { api } from "@shared/routes";
 import { z } from "zod";
 import { registerRetentionRoutes, RetentionError } from "./retention";
@@ -591,6 +591,20 @@ export async function registerRoutes(
     } catch (err) {
       console.error("Could not load this watch's sale history", err);
       res.status(500).json({ message: "Could not load this watch's sale history. Please try again." });
+    }
+  });
+
+  app.patch(api.sales.clearProceeds.path, isAuthenticated, async (req, res) => {
+    const saleId = Number(req.params.saleId);
+    if (!Number.isInteger(saleId) || saleId < 1) {
+      return res.status(400).json({ message: "Invalid sale record." });
+    }
+    try {
+      res.json(await storage.manuallyClearSaleProceeds(saleId));
+    } catch (err) {
+      if (err instanceof SaleProceedsClearError) return res.status(err.status).json({ message: err.message });
+      console.error("Could not manually clear sale proceeds", err);
+      res.status(500).json({ message: "Could not clear these proceeds. Please try again." });
     }
   });
 

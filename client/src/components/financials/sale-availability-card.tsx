@@ -3,6 +3,7 @@ import { formatDeliveryDate } from "@shared/delivery";
 import { AlertTriangle, CalendarClock, CheckCircle2, Truck, Wallet } from "lucide-react";
 import { Link } from "wouter";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 
 type SaleAvailabilityCardProps = {
@@ -15,6 +16,8 @@ type SaleAvailabilityCardProps = {
     href: string;
     label: string;
   };
+  onManualClear?: (saleId: number) => void;
+  clearingSaleId?: number | null;
 };
 
 function Metric({
@@ -64,9 +67,13 @@ function SaleIdentity({ sale }: { sale: SaleAvailabilityEntry }) {
 function ReleaseRow({
   sale,
   formatCurrency,
+  onManualClear,
+  isClearing,
 }: {
   sale: SaleAvailabilityEntry;
   formatCurrency: (cents: number) => string;
+  onManualClear?: (saleId: number) => void;
+  isClearing: boolean;
 }) {
   const releaseLabel = sale.releaseDate ? formatDeliveryDate(sale.releaseDate) : "Date unavailable";
   const countdown = sale.daysUntilAvailable == null
@@ -83,9 +90,16 @@ function ReleaseRow({
           <p className="mt-1 text-xs font-medium text-amber-800">{countdown}</p>
         </div>
       </div>
-      <p className="ml-auto text-right text-sm font-bold tabular-nums text-slate-900">
-        {sale.proceedsCents == null ? "Not recorded" : formatCurrency(sale.proceedsCents)}
-      </p>
+      <div className="ml-auto flex shrink-0 items-center gap-3">
+        <p className="text-right text-sm font-bold tabular-nums text-slate-900">
+          {sale.proceedsCents == null ? "Not recorded" : formatCurrency(sale.proceedsCents)}
+        </p>
+        {onManualClear && (
+          <Button type="button" size="sm" variant="outline" disabled={isClearing} onClick={() => onManualClear(sale.id)}>
+            {isClearing ? "Clearing…" : "Mark cleared"}
+          </Button>
+        )}
+      </div>
     </div>
   );
 }
@@ -93,9 +107,13 @@ function ReleaseRow({
 function DeliveryRow({
   sale,
   formatCurrency,
+  onManualClear,
+  isClearing,
 }: {
   sale: SaleAvailabilityEntry;
   formatCurrency: (cents: number) => string;
+  onManualClear?: (saleId: number) => void;
+  isClearing: boolean;
 }) {
   const soldDate = sale.soldDate ? new Date(sale.soldDate) : null;
   const soldLabel = soldDate && Number.isFinite(soldDate.getTime())
@@ -112,9 +130,16 @@ function DeliveryRow({
           <p className="mt-1 text-xs font-medium text-slate-500">{soldLabel}</p>
         </div>
       </div>
-      <p className="ml-auto text-right text-sm font-bold tabular-nums text-slate-900">
-        {sale.proceedsCents == null ? "Not recorded" : formatCurrency(sale.proceedsCents)}
-      </p>
+      <div className="ml-auto flex shrink-0 items-center gap-3">
+        <p className="text-right text-sm font-bold tabular-nums text-slate-900">
+          {sale.proceedsCents == null ? "Not recorded" : formatCurrency(sale.proceedsCents)}
+        </p>
+        {onManualClear && (
+          <Button type="button" size="sm" variant="outline" disabled={isClearing} onClick={() => onManualClear(sale.id)}>
+            {isClearing ? "Clearing…" : "Mark cleared"}
+          </Button>
+        )}
+      </div>
     </div>
   );
 }
@@ -126,6 +151,8 @@ export function SaleAvailabilityCard({
   formatCurrency,
   compact = false,
   headerLink,
+  onManualClear,
+  clearingSaleId = null,
 }: SaleAvailabilityCardProps) {
   return (
     <Card className="border-slate-200 bg-white shadow-sm" data-testid="sale-availability-card">
@@ -213,7 +240,13 @@ export function SaleAvailabilityCard({
                 </div>
                 {summary.inReturnWindow.length ? (
                   <div className="max-h-64 overflow-y-auto pr-1">
-                    {summary.inReturnWindow.map((sale) => <ReleaseRow key={sale.id} sale={sale} formatCurrency={formatCurrency} />)}
+                    {summary.inReturnWindow.map((sale) => <ReleaseRow
+                      key={sale.id}
+                      sale={sale}
+                      formatCurrency={formatCurrency}
+                      onManualClear={onManualClear}
+                      isClearing={clearingSaleId === sale.id}
+                    />)}
                   </div>
                 ) : (
                   <p className="py-3 text-sm text-slate-500">
@@ -230,7 +263,13 @@ export function SaleAvailabilityCard({
                 </div>
                 {summary.awaitingDelivery.length ? (
                   <div className="max-h-64 overflow-y-auto pr-1">
-                    {summary.awaitingDelivery.map((sale) => <DeliveryRow key={sale.id} sale={sale} formatCurrency={formatCurrency} />)}
+                    {summary.awaitingDelivery.map((sale) => <DeliveryRow
+                      key={sale.id}
+                      sale={sale}
+                      formatCurrency={formatCurrency}
+                      onManualClear={onManualClear}
+                      isClearing={clearingSaleId === sale.id}
+                    />)}
                   </div>
                 ) : (
                   <p className="py-3 text-sm text-slate-500">All recorded sales have a delivery date.</p>
@@ -241,7 +280,7 @@ export function SaleAvailabilityCard({
             {summary.available.length > 0 && (
               <p className="flex items-center gap-1.5 text-xs text-emerald-800">
                 <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                {summary.available.length} {summary.available.length === 1 ? "sale has" : "sales have"} passed the tracked return window. Actual marketplace payout timing may differ.
+                {summary.available.length} {summary.available.length === 1 ? "sale is" : "sales are"} clear of the tracked hold, including any manual clears. Actual marketplace payout timing may differ.
               </p>
             )}
               </>
