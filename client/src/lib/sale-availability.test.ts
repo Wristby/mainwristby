@@ -83,14 +83,15 @@ describe("sale availability", () => {
     expect(result.totalTrackedSaleCount).toBe(1);
   });
 
-  it("puts manually cleared proceeds in the available total even without a delivery date", () => {
+  it("removes manually cleared proceeds from every tracked stage", () => {
     const result = calculateSaleAvailability([
       sale({ manuallyClearedAt: new Date("2026-03-10T12:00:00.000Z") }),
     ], now);
     expect(result.awaitingDelivery).toHaveLength(0);
-    expect(result.available).toMatchObject([{ state: "available", manuallyCleared: true, proceedsCents: 935_000 }]);
-    expect(result.availableCents).toBe(935_000);
-    expect(result.totalTrackedCents).toBe(935_000);
+    expect(result.inReturnWindow).toHaveLength(0);
+    expect(result.available).toHaveLength(0);
+    expect(result.totalSaleCount).toBe(0);
+    expect(result.totalTrackedCents).toBe(0);
   });
 
   it("does not let a manual clear override an active return case", () => {
@@ -100,8 +101,9 @@ describe("sale availability", () => {
         returns: [returnCase("requested")],
       }),
     ], now);
-    expect(result.returnExcludedCount).toBe(1);
+    expect(result.returnExcludedCount).toBe(0);
     expect(result.available).toHaveLength(0);
+    expect(result.totalSaleCount).toBe(0);
     expect(result.totalTrackedCents).toBe(0);
   });
 

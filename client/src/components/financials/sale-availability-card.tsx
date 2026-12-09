@@ -49,7 +49,7 @@ function Metric({
 
 function SaleIdentity({ sale }: { sale: SaleAvailabilityEntry }) {
   const label = `${sale.brand} ${sale.model}`;
-  const details = `Ref. ${sale.referenceNumber} · Sale cycle ${sale.cycleNumber}`;
+  const details = `Ref. ${sale.referenceNumber}`;
   return (
     <div className="min-w-0">
       {sale.inventoryId != null ? (
@@ -151,11 +151,9 @@ function ClearedRow({
   sale: SaleAvailabilityEntry;
   formatCurrency: (cents: number) => string;
 }) {
-  const clearedLabel = sale.manuallyCleared
-    ? "Manually cleared"
-    : sale.releaseDate
-      ? `Released ${formatDeliveryDate(sale.releaseDate)}`
-      : "Cleared from return hold";
+  const clearedLabel = sale.releaseDate
+    ? `Released ${formatDeliveryDate(sale.releaseDate)}`
+    : "Cleared from return hold";
 
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 py-3 first:border-t-0">
@@ -245,7 +243,7 @@ export function SaleAvailabilityCard({
             {!compact && (
               <>
             <p className="text-xs text-slate-500">
-              Cleared proceeds stay here through delivery day 17, then drop off automatically.
+              Automatically released proceeds stay here through delivery day 17, then drop off automatically.
             </p>
 
             {(summary.returnExcludedCount > 0 || summary.needsReview.length > 0) && (

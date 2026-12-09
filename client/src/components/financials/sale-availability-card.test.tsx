@@ -88,7 +88,7 @@ describe("SaleAvailabilityCard", () => {
       sale({
         id: 3,
         brandSnapshot: "Cleared",
-        manuallyClearedAt: new Date("2026-03-09T12:00:00.000Z"),
+        deliveredDate: "2026-02-22",
       }),
     ], new Date("2026-03-10T12:00:00.000Z"));
     const html = renderToStaticMarkup(
@@ -101,10 +101,11 @@ describe("SaleAvailabilityCard", () => {
     expect(upcomingIndex).toBeGreaterThan(-1);
     expect(awaitingIndex).toBeGreaterThan(upcomingIndex);
     expect(clearedIndex).toBeGreaterThan(awaitingIndex);
-    expect(html).toContain("Manually cleared");
+    expect(html).toContain("Released 9 Mar 2026");
     expect(html).toContain("Awaiting Seamaster");
     expect(html).toContain("Upcoming Seamaster");
     expect(html).toContain("Cleared Seamaster");
+    expect(html).not.toContain("Sale cycle");
   });
 
   it("shows clear error and no-sale states", () => {

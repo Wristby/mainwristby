@@ -23,7 +23,6 @@ export interface SaleAvailabilityEntry {
   daysSinceDelivered: number | null;
   daysUntilAvailable: number | null;
   releaseDate: string | null;
-  manuallyCleared: boolean;
 }
 
 export interface SaleAvailabilitySummary {
@@ -62,6 +61,8 @@ export function calculateSaleAvailability(
   let returnExcludedCount = 0;
 
   for (const sale of sales) {
+    if (sale.manuallyClearedAt) continue;
+
     const baseEntry = {
       id: sale.id,
       inventoryId: sale.inventoryId,
@@ -73,7 +74,6 @@ export function calculateSaleAvailability(
       daysSinceDelivered: null,
       daysUntilAvailable: null,
       releaseDate: null,
-      manuallyCleared: false,
     } satisfies Omit<SaleAvailabilityEntry, "proceedsCents" | "state">;
 
     if (sale.returns.some((record) => record.status !== "cancelled" && record.status !== "declined")) {
@@ -84,11 +84,6 @@ export function calculateSaleAvailability(
     const proceedsCents = sale.salePrice - sale.platformFees;
     if (!Number.isFinite(proceedsCents) || sale.salePrice <= 0 || sale.platformFees < 0 || proceedsCents < 0) {
       needsReview.push({ ...baseEntry, proceedsCents: null, state: "needs_review" });
-      continue;
-    }
-
-    if (sale.manuallyClearedAt) {
-      available.push({ ...baseEntry, proceedsCents, state: "available", manuallyCleared: true });
       continue;
     }
 
@@ -129,7 +124,7 @@ export function calculateSaleAvailability(
   const trackedSales = [...awaitingDelivery, ...inReturnWindow, ...available];
 
   return {
-    totalSaleCount: sales.length,
+    totalSaleCount: sales.filter((sale) => !sale.manuallyClearedAt).length,
     totalTrackedSaleCount: trackedSales.length,
     awaitingDelivery,
     inReturnWindow,
