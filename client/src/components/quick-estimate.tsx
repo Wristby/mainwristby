@@ -238,6 +238,15 @@ export function QuickEstimate({ initialBuyPriceCents }: QuickEstimateProps) {
           </div>
           <div className="flex justify-between items-center border-t border-slate-200 pt-2">
             <div className="flex items-center gap-2">
+              <Percent className="w-4 h-4 text-emerald-600" />
+              <span className="text-sm font-medium text-slate-600">Margin Before VAT</span>
+            </div>
+            <span className="text-lg font-bold text-emerald-600 tabular-nums">
+              {calculate.margin.toFixed(1)}%
+            </span>
+          </div>
+          <div className="flex justify-between items-center border-t border-slate-200 pt-2">
+            <div className="flex items-center gap-2">
               <Percent className="w-4 h-4 text-amber-600" />
               <span className="text-sm font-medium text-slate-600">Estimated VAT ({settings.vat_rate}%)</span>
             </div>
@@ -261,15 +270,6 @@ export function QuickEstimate({ initialBuyPriceCents }: QuickEstimateProps) {
             </div>
             <span className="text-lg font-bold text-emerald-600 tabular-nums">
               {calculate.roi.toFixed(1)}%
-            </span>
-          </div>
-          <div className="flex justify-between items-center border-t border-slate-200 pt-2">
-            <div className="flex items-center gap-2">
-              <Percent className="w-4 h-4 text-emerald-600" />
-              <span className="text-sm font-medium text-slate-600">Margin Before VAT</span>
-            </div>
-            <span className="text-lg font-bold text-emerald-600 tabular-nums">
-              {calculate.margin.toFixed(1)}%
             </span>
           </div>
         </div>

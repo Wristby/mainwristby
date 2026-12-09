@@ -18,6 +18,8 @@ describe("quick estimate VAT", () => {
     const html = renderToStaticMarkup(<QuickEstimate initialBuyPriceCents={500_000} />);
 
     expect(html).toContain("Profit Before VAT");
+    expect(html.indexOf("Profit Before VAT")).toBeLessThan(html.indexOf("Margin Before VAT"));
+    expect(html.indexOf("Margin Before VAT")).toBeLessThan(html.indexOf("Estimated VAT (21%)"));
     expect(html).toContain("Estimated VAT (21%)");
     expect(html).toContain("Net After VAT");
     expect(html).not.toContain("Calculate Estimate");
