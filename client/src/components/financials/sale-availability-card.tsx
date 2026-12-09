@@ -144,6 +144,37 @@ function DeliveryRow({
   );
 }
 
+function ClearedRow({
+  sale,
+  formatCurrency,
+}: {
+  sale: SaleAvailabilityEntry;
+  formatCurrency: (cents: number) => string;
+}) {
+  const clearedLabel = sale.manuallyCleared
+    ? "Manually cleared"
+    : sale.releaseDate
+      ? `Released ${formatDeliveryDate(sale.releaseDate)}`
+      : "Cleared from return hold";
+
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 py-3 first:border-t-0">
+      <div className="flex min-w-0 flex-1 items-center gap-3">
+        <div className="rounded-lg bg-emerald-50 p-2 text-emerald-700">
+          <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+        </div>
+        <div className="min-w-0">
+          <SaleIdentity sale={sale} />
+          <p className="mt-1 text-xs font-medium text-emerald-800">{clearedLabel}</p>
+        </div>
+      </div>
+      <p className="ml-auto text-right text-sm font-bold tabular-nums text-slate-900">
+        {sale.proceedsCents == null ? "Not recorded" : formatCurrency(sale.proceedsCents)}
+      </p>
+    </div>
+  );
+}
+
 export function SaleAvailabilityCard({
   summary,
   isLoading,
@@ -231,7 +262,7 @@ export function SaleAvailabilityCard({
               </div>
             )}
 
-            <div className="grid gap-5 border-t border-slate-100 pt-4 lg:grid-cols-2">
+            <div className="grid gap-5 border-t border-slate-100 pt-4">
               <section aria-labelledby="upcoming-release-title">
                 <div className="mb-1 flex items-center gap-2">
                   <CalendarClock className="h-4 w-4 text-amber-700" aria-hidden="true" />
@@ -275,14 +306,24 @@ export function SaleAvailabilityCard({
                   <p className="py-3 text-sm text-slate-500">All recorded sales have a delivery date.</p>
                 )}
               </section>
+              <section aria-labelledby="cleared-proceeds-title">
+                <div className="mb-1 flex items-center gap-2">
+                  <CheckCircle2 className="h-4 w-4 text-emerald-700" aria-hidden="true" />
+                  <h4 id="cleared-proceeds-title" className="text-sm font-semibold text-slate-800">Cleared from return hold</h4>
+                  <span className="ml-auto text-xs text-slate-400">{summary.available.length}</span>
+                </div>
+                {summary.available.length ? (
+                  <div className="max-h-64 overflow-y-auto pr-1">
+                    {summary.available.map((sale) => (
+                      <ClearedRow key={sale.id} sale={sale} formatCurrency={formatCurrency} />
+                    ))}
+                  </div>
+                ) : (
+                  <p className="py-3 text-sm text-slate-500">No proceeds have cleared the return hold yet.</p>
+                )}
+              </section>
             </div>
 
-            {summary.available.length > 0 && (
-              <p className="flex items-center gap-1.5 text-xs text-emerald-800">
-                <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                {summary.available.length} {summary.available.length === 1 ? "sale is" : "sales are"} clear of the tracked hold, including any manual clears. Actual marketplace payout timing may differ.
-              </p>
-            )}
               </>
             )}
           </>

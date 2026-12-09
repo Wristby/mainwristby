@@ -81,6 +81,32 @@ describe("SaleAvailabilityCard", () => {
     expect(html).toContain("3 sales");
   });
 
+  it("shows separate lists for upcoming releases, awaiting delivery, and cleared proceeds", () => {
+    const summary = calculateSaleAvailability([
+      sale({ id: 1, brandSnapshot: "Awaiting", deliveredDate: null }),
+      sale({ id: 2, brandSnapshot: "Upcoming", deliveredDate: "2026-03-02" }),
+      sale({
+        id: 3,
+        brandSnapshot: "Cleared",
+        manuallyClearedAt: new Date("2026-03-09T12:00:00.000Z"),
+      }),
+    ], new Date("2026-03-10T12:00:00.000Z"));
+    const html = renderToStaticMarkup(
+      <SaleAvailabilityCard summary={summary} isLoading={false} isError={false} formatCurrency={formatCurrency} />,
+    );
+
+    const upcomingIndex = html.indexOf('id="upcoming-release-title"');
+    const awaitingIndex = html.indexOf('id="awaiting-delivery-title"');
+    const clearedIndex = html.indexOf('id="cleared-proceeds-title"');
+    expect(upcomingIndex).toBeGreaterThan(-1);
+    expect(awaitingIndex).toBeGreaterThan(upcomingIndex);
+    expect(clearedIndex).toBeGreaterThan(awaitingIndex);
+    expect(html).toContain("Manually cleared");
+    expect(html).toContain("Awaiting Seamaster");
+    expect(html).toContain("Upcoming Seamaster");
+    expect(html).toContain("Cleared Seamaster");
+  });
+
   it("shows clear error and no-sale states", () => {
     const summary = calculateSaleAvailability([]);
     const errorHtml = renderToStaticMarkup(
