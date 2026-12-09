@@ -96,7 +96,7 @@ function ReleaseRow({
         </p>
         {onManualClear && (
           <Button type="button" size="sm" variant="outline" disabled={isClearing} onClick={() => onManualClear(sale.id)}>
-            {isClearing ? "Clearing…" : "Mark cleared"}
+            {isClearing ? "Clearing…" : "Clear"}
           </Button>
         )}
       </div>
@@ -136,7 +136,7 @@ function DeliveryRow({
         </p>
         {onManualClear && (
           <Button type="button" size="sm" variant="outline" disabled={isClearing} onClick={() => onManualClear(sale.id)}>
-            {isClearing ? "Clearing…" : "Mark cleared"}
+            {isClearing ? "Clearing…" : "Clear"}
           </Button>
         )}
       </div>
@@ -262,7 +262,7 @@ export function SaleAvailabilityCard({
               </div>
             )}
 
-            <div className="grid gap-5 border-t border-slate-100 pt-4">
+            <div className="grid gap-4 border-t border-slate-100 pt-4 lg:grid-cols-3">
               <section aria-labelledby="upcoming-release-title">
                 <div className="mb-1 flex items-center gap-2">
                   <CalendarClock className="h-4 w-4 text-amber-700" aria-hidden="true" />

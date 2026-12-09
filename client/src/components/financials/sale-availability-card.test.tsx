@@ -120,7 +120,7 @@ describe("SaleAvailabilityCard", () => {
     expect(emptyHtml).toContain("No sale proceeds to track yet");
   });
 
-  it("offers manual clearing beside proceeds awaiting delivery and return release", () => {
+  it("offers a compact clear action beside proceeds awaiting delivery and return release", () => {
     const summary = calculateSaleAvailability([
       sale({ id: 1, deliveredDate: null }),
       sale({ id: 2, deliveredDate: "2026-03-02" }),
@@ -134,7 +134,16 @@ describe("SaleAvailabilityCard", () => {
         onManualClear={() => {}}
       />,
     );
-    expect(html.match(/Mark cleared/g)).toHaveLength(2);
+    expect(html.split(">Clear</button>")).toHaveLength(3);
+  });
+
+  it("lays out the three status lists as columns on wide screens", () => {
+    const summary = calculateSaleAvailability([sale()], new Date("2026-03-10T12:00:00.000Z"));
+    const html = renderToStaticMarkup(
+      <SaleAvailabilityCard summary={summary} isLoading={false} isError={false} formatCurrency={formatCurrency} />,
+    );
+
+    expect(html).toContain("lg:grid-cols-3");
   });
 
   it("renders only the quick-glance summary in compact mode", () => {
