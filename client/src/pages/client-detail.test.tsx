@@ -20,6 +20,7 @@ vi.mock("@tanstack/react-query", () => ({
 vi.mock("wouter", () => ({
   useParams: () => ({ id: "12" }),
   useLocation: () => ["/clients/12", vi.fn()],
+  useSearch: () => "",
   Link: ({ href, children, ...props }: { href: string; children: ReactNode }) =>
     <a href={href} {...props}>{children}</a>,
 }));

@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useInventory } from "@/hooks/use-inventory";
-import { useParams, useLocation } from "wouter";
+import { useParams, useLocation, useSearch } from "wouter";
 import { Client, InventoryItem, insertClientSchema } from "@shared/schema";
 import { COUNTRIES } from "@/lib/countries";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -50,6 +50,7 @@ import { useDeleteClient, useUpdateClient } from "@/hooks/use-clients";
 import { useToast } from "@/hooks/use-toast";
 import { ClientSalesHistory } from "@/components/client-sales-history";
 import { getSaleAmount } from "@/lib/sale-amount";
+import { getClientDirectoryReturnPath } from "@/lib/client-directory-navigation";
 
 const formatCurrency = (val: number) => {
   return new Intl.NumberFormat("de-DE", {
@@ -63,6 +64,7 @@ const formatCurrency = (val: number) => {
 export default function ClientDetail() {
   const { id } = useParams<{ id: string }>();
   const [, setLocation] = useLocation();
+  const directoryReturnPath = getClientDirectoryReturnPath(useSearch());
   const { toast } = useToast();
   const [isEditOpen, setIsEditOpen] = useState(false);
   const updateClientMutation = useUpdateClient();
@@ -139,7 +141,7 @@ export default function ClientDetail() {
     return (
       <div className="text-center py-12">
         <h2 className="text-2xl font-bold text-slate-900">Client not found</h2>
-        <Button variant="ghost" onClick={() => setLocation("/clients")} className="mt-4">
+        <Button variant="ghost" onClick={() => setLocation(directoryReturnPath)} className="mt-4">
           <ArrowLeft className="w-4 h-4 mr-2" />
           Back to Clients
         </Button>
@@ -170,7 +172,7 @@ export default function ClientDetail() {
     deleteClientMutation.mutate(client.id, {
       onSuccess: () => {
         toast({ title: "Client deleted", description: "Linked watches and financial records were kept." });
-        setLocation("/clients");
+        setLocation(directoryReturnPath);
       },
       onError: (error) => toast({ title: "Error", description: error.message, variant: "destructive" }),
     });
@@ -203,7 +205,7 @@ export default function ClientDetail() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex min-w-0 items-center gap-4">
-          <Button variant="ghost" size="icon" onClick={() => setLocation("/clients")} className="rounded-full">
+          <Button variant="ghost" size="icon" onClick={() => setLocation(directoryReturnPath)} className="rounded-full">
             <ArrowLeft className="w-5 h-5" />
           </Button>
           <div>

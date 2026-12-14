@@ -24,12 +24,15 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ClientDirectoryPanel } from "@/components/clients/client-directory-panel";
 import type { Client } from "@shared/schema";
 import { filterProfilesByType } from "@/lib/client-directory";
+import { getClientDirectoryPath, getClientDirectoryTab } from "@/lib/client-directory-navigation";
+import { useLocation, useSearch } from "wouter";
 
 type CreateClientFormValues = z.infer<typeof insertClientSchema>;
 
 export default function Clients() {
   const [search, setSearch] = useState("");
-  const [activeType, setActiveType] = useState<"client" | "dealer">("client");
+  const [location, setLocation] = useLocation();
+  const activeType = getClientDirectoryTab(useSearch());
   const { data: clients, isLoading, isError, refetch } = useClients();
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const { toast } = useToast();
@@ -92,6 +95,10 @@ export default function Clients() {
   const activeProfiles = activeType === "client" ? filteredClients : filteredDealers;
   const clientCount = clients?.filter((client) => client.type === "client").length ?? 0;
   const dealerCount = clients?.filter((client) => client.type === "dealer").length ?? 0;
+  const handleTabChange = (value: string) => {
+    const nextType = value as "client" | "dealer";
+    setLocation(getClientDirectoryPath(nextType), { replace: location === "/clients" && nextType === "client" });
+  };
 
   return (
     <div className="space-y-6">
@@ -215,7 +222,7 @@ export default function Clients() {
         </Dialog>
       </div>
       <section className="bg-white border border-slate-200 rounded-xl p-4 sm:p-5 shadow-sm">
-        <Tabs value={activeType} onValueChange={(value) => setActiveType(value as "client" | "dealer")}>
+        <Tabs value={activeType} onValueChange={handleTabChange}>
           <div className="flex flex-col gap-4 border-b border-slate-100 pb-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <p className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-400">Directory</p>

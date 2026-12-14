@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/table";
 import { Globe, Mail, Phone, Search, Star, Trash2, User } from "lucide-react";
 import { useLocation } from "wouter";
+import { getClientProfilePath } from "@/lib/client-directory-navigation";
 
 type ClientDirectoryPanelProps = {
   profileType: "client" | "dealer";
@@ -112,12 +113,12 @@ export function ClientDirectoryPanel({
                   role="link"
                   tabIndex={0}
                   aria-label={`Open ${profile.name} profile`}
-                  onClick={() => setLocation(`/clients/${profile.id}`)}
+                  onClick={() => setLocation(getClientProfilePath(profile.id, profileType))}
                   onKeyDown={(event) => {
                     if (event.target !== event.currentTarget) return;
                     if (event.key === "Enter" || event.key === " ") {
                       event.preventDefault();
-                      setLocation(`/clients/${profile.id}`);
+                      setLocation(getClientProfilePath(profile.id, profileType));
                     }
                   }}
                 >

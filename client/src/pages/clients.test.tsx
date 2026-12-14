@@ -4,6 +4,7 @@ import type { Client } from "@shared/schema";
 import Clients from "./clients";
 import { filterProfilesByType } from "@/lib/client-directory";
 
+const routeState = vi.hoisted(() => ({ search: "" }));
 const fixtures = [
   { id: 11, name: "Mara Ellison", email: "mara@example.test", type: "client", isVip: true },
   { id: 12, name: "Atelier Horloger", email: "trade@example.test", type: "dealer", isVip: false },
@@ -17,7 +18,10 @@ vi.mock("@/hooks/use-clients", () => ({
 }));
 vi.mock("@/components/legacy-buyer-sync", () => ({ LegacyBuyerSync: () => null }));
 vi.mock("@/hooks/use-toast", () => ({ useToast: () => ({ toast: vi.fn() }) }));
-vi.mock("wouter", () => ({ useLocation: () => ["/clients", vi.fn()] }));
+vi.mock("wouter", () => ({
+  useLocation: () => ["/clients", vi.fn()],
+  useSearch: () => routeState.search,
+}));
 
 describe("Client & Dealers directory", () => {
   it("filters shared profile records by selected role and searches matching contact details", () => {
@@ -28,6 +32,7 @@ describe("Client & Dealers directory", () => {
   });
 
   it("renders the requested tabs, active add/search labels, and profile-opening affordance", () => {
+    routeState.search = "";
     const html = renderToStaticMarkup(<Clients />);
     expect(html).toContain("Clients &amp; Dealers");
     expect(html).toContain(">Clients");
@@ -42,5 +47,17 @@ describe("Client & Dealers directory", () => {
     expect(html).toContain("Add Client");
     expect(html).toContain('role="link" tabindex="0" aria-label="Open Mara Ellison profile"');
     expect(html).not.toContain("Atelier Horloger");
+  });
+
+  it("restores the Dealers tab from the directory URL", () => {
+    routeState.search = "?tab=dealer";
+    const html = renderToStaticMarkup(<Clients />);
+    expect(html).toContain('role="tab" aria-selected="false"');
+    expect(html).toContain('role="tab" aria-selected="true"');
+    expect(html).toContain('aria-label="Search dealers"');
+    expect(html).toContain("Add Dealer");
+    expect(html).toContain("Atelier Horloger");
+    expect(html).not.toContain("Mara Ellison");
+    routeState.search = "";
   });
 });
