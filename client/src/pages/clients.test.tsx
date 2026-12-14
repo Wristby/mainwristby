@@ -1,0 +1,41 @@
+import { describe, expect, it, vi } from "vitest";
+import { renderToStaticMarkup } from "react-dom/server";
+import type { Client } from "@shared/schema";
+import Clients from "./clients";
+import { filterProfilesByType } from "@/lib/client-directory";
+
+const fixtures = [
+  { id: 11, name: "Mara Ellison", email: "mara@example.test", type: "client", isVip: true },
+  { id: 12, name: "Atelier Horloger", email: "trade@example.test", type: "dealer", isVip: false },
+  { id: 13, name: "Sofia Laurent", phone: "+33 1 44 00 00 00", type: "client", isVip: false },
+] as unknown as Client[];
+
+vi.mock("@/hooks/use-clients", () => ({
+  useClients: () => ({ data: fixtures, isLoading: false, isError: false, refetch: vi.fn() }),
+  useCreateClient: () => ({ mutate: vi.fn(), isPending: false }),
+  useDeleteClient: () => ({ mutate: vi.fn(), isPending: false }),
+}));
+vi.mock("@/components/legacy-buyer-sync", () => ({ LegacyBuyerSync: () => null }));
+vi.mock("@/hooks/use-toast", () => ({ useToast: () => ({ toast: vi.fn() }) }));
+vi.mock("wouter", () => ({ useLocation: () => ["/clients", vi.fn()] }));
+
+describe("Client & Dealers directory", () => {
+  it("filters shared profile records by selected role and searches matching contact details", () => {
+    expect((filterProfilesByType(fixtures, "client", "") ?? []).map((profile) => profile.id)).toEqual([11, 13]);
+    expect((filterProfilesByType(fixtures, "dealer", "") ?? []).map((profile) => profile.id)).toEqual([12]);
+    expect((filterProfilesByType(fixtures, "dealer", "trade@example") ?? []).map((profile) => profile.id)).toEqual([12]);
+    expect(filterProfilesByType(fixtures, "client", "trade@example")).toEqual([]);
+  });
+
+  it("renders the requested tabs, active add/search labels, and profile-opening affordance", () => {
+    const html = renderToStaticMarkup(<Clients />);
+    expect(html).toContain("Client &amp; Dealers");
+    expect(html).toContain(">Clients");
+    expect(html).toContain(">Dealers");
+    expect(html).toContain('aria-label="Search clients"');
+    expect(html).toContain("Search clients...");
+    expect(html).toContain("Add Client");
+    expect(html).toContain('aria-label="Open Mara Ellison profile"');
+    expect(html).not.toContain("Atelier Horloger");
+  });
+});

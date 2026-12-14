@@ -31,7 +31,7 @@ import { Chrono24ListingAgeAlerts } from "@/components/chrono24-listing-age-aler
 const NAV_ITEMS = [
   { icon: LayoutDashboard, label: "Dashboard", href: "/" },
   { icon: Package, label: "Inventory", href: "/inventory" },
-  { icon: Users, label: "Clients", href: "/clients" },
+  { icon: Users, label: "Client & Dealers", href: "/clients" },
   { icon: DollarSign, label: "Financials", href: "/financials" },
   { icon: CreditCard, label: "Payments", href: "/payments" },
   { icon: BarChart3, label: "Analytics", href: "/analytics" },
