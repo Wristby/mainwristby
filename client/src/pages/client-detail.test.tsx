@@ -163,6 +163,31 @@ describe("client watch histories", () => {
 });
 
 describe("role-specific client summaries", () => {
+  it("keeps Client wording on client profiles", () => {
+    const html = render();
+    expect(html).toContain("Purchases by client");
+    expect(html).toContain("Total spent by client");
+    expect(html).toContain("Watches acquired from client");
+    expect(html).toContain("Watches sold to this client");
+    expect(html).toContain("Watches bought from this client");
+    expect(html).toContain("Client since");
+  });
+
+  it("uses Dealer wording on dealer profiles", () => {
+    state.clients = [{ id: 12, name: "Dealer profile", type: "dealer", isVip: false } as Client];
+    const html = render();
+    expect(html).toContain("Purchases by dealer");
+    expect(html).toContain("Total spent by dealer");
+    expect(html).toContain("Watches acquired from dealer");
+    expect(html).toContain("Watches sold to this dealer");
+    expect(html).toContain("Watches bought from this dealer");
+    expect(html).toContain("No notes available for this dealer.");
+    expect(html).toContain("Dealer since");
+    expect(html).not.toContain("Purchases by client");
+    expect(html).not.toContain("Total spent by client");
+    expect(html).not.toContain("Watches sold to this client");
+  });
+
   it("shows the saved address on the client profile", () => {
     state.clients[0] = {
       ...state.clients[0],

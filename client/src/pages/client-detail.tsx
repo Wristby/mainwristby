@@ -149,6 +149,8 @@ export default function ClientDetail() {
     );
   }
 
+  const profileRole = client.type === "dealer" ? "dealer" : "client";
+  const profileRoleTitle = profileRole === "dealer" ? "Dealer" : "Client";
   const addressLocality = [
     client.city,
     [client.state, client.postalCode].filter(Boolean).join(" "),
@@ -159,7 +161,7 @@ export default function ClientDetail() {
     updateClientMutation.mutate({ id: client.id, ...data }, {
       onSuccess: () => {
         setIsEditOpen(false);
-        toast({ title: "Success", description: "Client updated successfully" });
+        toast({ title: "Success", description: `${profileRoleTitle} updated successfully` });
       },
       onError: (error: any) => {
         toast({ title: "Error", description: error.message, variant: "destructive" });
@@ -168,10 +170,10 @@ export default function ClientDetail() {
   };
 
   const handleDeleteClient = () => {
-    if (!confirm(`Delete ${client.name}? Only this client profile will be removed. Linked watches and financial records will remain, but their client association will be cleared. This cannot be undone.`)) return;
+    if (!confirm(`Delete ${client.name}? Only this ${profileRole} profile will be removed. Linked watches and financial records will remain, but their ${profileRole} association will be cleared. This cannot be undone.`)) return;
     deleteClientMutation.mutate(client.id, {
       onSuccess: () => {
-        toast({ title: "Client deleted", description: "Linked watches and financial records were kept." });
+        toast({ title: `${profileRoleTitle} deleted`, description: "Linked watches and financial records were kept." });
         setLocation(directoryReturnPath);
       },
       onError: (error) => toast({ title: "Error", description: error.message, variant: "destructive" }),
@@ -187,17 +189,17 @@ export default function ClientDetail() {
   const missingSaleAmounts = clientSales.length - recordedSaleAmounts.length;
   const totalSpent = recordedSaleAmounts.reduce((sum, amount) => sum + amount, 0);
   const summaries = [
-    { id: "purchase-count", label: "Purchases by client", value: clientSales.length, icon: History },
+    { id: "purchase-count", label: `Purchases by ${profileRole}`, value: clientSales.length, icon: History },
     {
       id: "total-spent",
-      label: "Total spent by client",
+      label: `Total spent by ${profileRole}`,
       value: clientSales.length > 0 && recordedSaleAmounts.length === 0 ? "Not recorded" : formatCurrency(totalSpent),
       note: missingSaleAmounts > 0
         ? `${missingSaleAmounts} ${missingSaleAmounts === 1 ? "sale amount not recorded" : "sale amounts not recorded"}; excluded from total.`
         : undefined,
       icon: TrendingUp,
     },
-    { id: "acquisition-count", label: "Watches acquired from client", value: clientPurchases.length, icon: Watch },
+    { id: "acquisition-count", label: `Watches acquired from ${profileRole}`, value: clientPurchases.length, icon: Watch },
     { id: "acquisition-value", label: "Acquisition value", value: formatCurrency(totalValue), icon: TrendingUp },
   ];
 
@@ -218,7 +220,7 @@ export default function ClientDetail() {
                 {client.type}
               </Badge>
               <span>•</span>
-              <span className="text-sm">Client since {client.createdAt ? format(new Date(client.createdAt), "MMMM yyyy") : 'Unknown'}</span>
+              <span className="text-sm">{profileRoleTitle} since {client.createdAt ? format(new Date(client.createdAt), "MMMM yyyy") : 'Unknown'}</span>
             </div>
           </div>
         </div>
@@ -232,7 +234,7 @@ export default function ClientDetail() {
             </DialogTrigger>
             <DialogContent className="max-h-[90dvh] overflow-y-auto bg-white border-slate-200 text-slate-900 sm:max-w-[680px]">
               <DialogHeader>
-                <DialogTitle>Edit Client</DialogTitle>
+                <DialogTitle>Edit {profileRoleTitle}</DialogTitle>
               </DialogHeader>
               <Form {...form}>
                 <form onSubmit={form.handleSubmit(onEditSubmit)} className="space-y-4 pt-4">
@@ -540,7 +542,7 @@ export default function ClientDetail() {
             <div className="pt-4 border-t border-slate-100">
               <p className="text-xs text-slate-400 font-medium uppercase mb-2">Internal Notes</p>
               <p className="text-sm text-slate-600 italic">
-                {client.notes || 'No notes available for this client.'}
+                {client.notes || `No notes available for this ${profileRole}.`}
               </p>
             </div>
           </CardContent>
@@ -566,13 +568,13 @@ export default function ClientDetail() {
             ))}
           </div>
 
-          <ClientSalesHistory sales={clientSales} />
+          <ClientSalesHistory sales={clientSales} profileType={client.type} />
 
           <Card className="bg-white border-slate-200 shadow-sm overflow-hidden">
             <CardHeader className="bg-slate-50/50 border-b border-slate-200">
               <CardTitle className="text-lg font-semibold text-slate-900 flex items-center gap-2">
                 <Watch className="w-5 h-5 text-emerald-600" />
-                Watches bought from this client
+                Watches bought from this {profileRole}
               </CardTitle>
             </CardHeader>
             <Table>
@@ -589,7 +591,7 @@ export default function ClientDetail() {
                 {clientPurchases.length === 0 ? (
                   <TableRow>
                     <TableCell colSpan={5} className="text-center py-8 text-slate-400">
-                      No watches bought from this client yet.
+                      No watches bought from this {profileRole} yet.
                     </TableCell>
                   </TableRow>
                 ) : (

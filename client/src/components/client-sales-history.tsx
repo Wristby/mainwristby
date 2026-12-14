@@ -12,13 +12,20 @@ const formatAmount = (amount: number) => new Intl.NumberFormat("de-DE", {
   currency: "EUR",
 }).format(amount / 100);
 
-export function ClientSalesHistory({ sales }: { sales: InventoryItem[] }) {
+export function ClientSalesHistory({
+  sales,
+  profileType,
+}: {
+  sales: InventoryItem[];
+  profileType: "client" | "dealer";
+}) {
+  const profileRole = profileType === "dealer" ? "dealer" : "client";
   return (
     <Card className="bg-white border-slate-200 shadow-sm overflow-hidden" data-testid="client-sales-history">
       <CardHeader className="bg-slate-50/50 border-b border-slate-200">
         <CardTitle className="text-lg font-semibold text-slate-900 flex items-center gap-2">
           <Watch className="w-5 h-5 text-emerald-600 shrink-0" />
-          Watches sold to this client
+          Watches sold to this {profileRole}
         </CardTitle>
       </CardHeader>
       <Table>
@@ -34,7 +41,7 @@ export function ClientSalesHistory({ sales }: { sales: InventoryItem[] }) {
           {sales.length === 0 ? (
             <TableRow>
               <TableCell colSpan={4} className="text-center py-8 text-slate-400">
-                No watches sold to this client yet.
+                No watches sold to this {profileRole} yet.
               </TableCell>
             </TableRow>
           ) : [...sales].sort((a, b) => compareSoldDates(a, b, "desc")).map(item => {
