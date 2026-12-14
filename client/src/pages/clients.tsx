@@ -13,7 +13,7 @@ import {
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Plus } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { insertClientSchema } from "@shared/schema";
@@ -24,7 +24,11 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ClientDirectoryPanel } from "@/components/clients/client-directory-panel";
 import type { Client } from "@shared/schema";
 import { filterProfilesByType } from "@/lib/client-directory";
-import { getClientDirectoryPath, getClientDirectoryTab } from "@/lib/client-directory-navigation";
+import {
+  getClientDirectoryPath,
+  getClientDirectoryScrollPosition,
+  getClientDirectoryTab,
+} from "@/lib/client-directory-navigation";
 import { useLocation, useSearch } from "wouter";
 
 type CreateClientFormValues = z.infer<typeof insertClientSchema>;
@@ -32,12 +36,26 @@ type CreateClientFormValues = z.infer<typeof insertClientSchema>;
 export default function Clients() {
   const [search, setSearch] = useState("");
   const [location, setLocation] = useLocation();
-  const activeType = getClientDirectoryTab(useSearch());
+  const routeSearch = useSearch();
+  const activeType = getClientDirectoryTab(routeSearch);
+  const restoreScroll = getClientDirectoryScrollPosition(routeSearch);
   const { data: clients, isLoading, isError, refetch } = useClients();
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const { toast } = useToast();
   const createMutation = useCreateClient();
   const deleteMutation = useDeleteClient();
+
+  useEffect(() => {
+    if (restoreScroll === null || isLoading) return;
+    const scrollContainer = document.querySelector<HTMLElement>(".wm-main-scroll");
+    if (!scrollContainer) return;
+
+    const frame = window.requestAnimationFrame(() => {
+      scrollContainer.scrollTop = restoreScroll;
+      setLocation(getClientDirectoryPath(activeType), { replace: true });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [activeType, isLoading, restoreScroll, setLocation]);
 
   const defaultValues: CreateClientFormValues = {
     name: "",

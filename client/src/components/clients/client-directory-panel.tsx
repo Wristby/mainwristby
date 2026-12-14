@@ -12,7 +12,7 @@ import {
 } from "@/components/ui/table";
 import { Globe, Mail, Phone, Search, Star, Trash2, User } from "lucide-react";
 import { useLocation } from "wouter";
-import { getClientProfilePath } from "@/lib/client-directory-navigation";
+import { getClientDirectoryPath, getClientProfilePath } from "@/lib/client-directory-navigation";
 
 type ClientDirectoryPanelProps = {
   profileType: "client" | "dealer";
@@ -39,6 +39,13 @@ export function ClientDirectoryPanel({
 }: ClientDirectoryPanelProps) {
   const [, setLocation] = useLocation();
   const label = profileType === "client" ? "clients" : "dealers";
+  const openProfile = (profileId: number) => {
+    const scrollTop = Math.max(0, document.querySelector<HTMLElement>(".wm-main-scroll")?.scrollTop ?? 0);
+    const directoryPath = getClientDirectoryPath(profileType, scrollTop);
+    // Keep a one-use marker on this history entry so browser Back can restore it too.
+    window.history.replaceState(window.history.state, "", directoryPath);
+    setLocation(getClientProfilePath(profileId, profileType, scrollTop));
+  };
   const normalizedSearch = search.trim();
   const filteredProfiles = profiles?.filter((profile) =>
     profile.name.toLowerCase().includes(normalizedSearch.toLowerCase())
@@ -113,12 +120,12 @@ export function ClientDirectoryPanel({
                   role="link"
                   tabIndex={0}
                   aria-label={`Open ${profile.name} profile`}
-                  onClick={() => setLocation(getClientProfilePath(profile.id, profileType))}
+                  onClick={() => openProfile(profile.id)}
                   onKeyDown={(event) => {
                     if (event.target !== event.currentTarget) return;
                     if (event.key === "Enter" || event.key === " ") {
                       event.preventDefault();
-                      setLocation(getClientProfilePath(profile.id, profileType));
+                      openProfile(profile.id);
                     }
                   }}
                 >
