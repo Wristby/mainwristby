@@ -94,7 +94,7 @@ describe("sale availability", () => {
     expect(result.totalTrackedCents).toBe(0);
   });
 
-  it("does not let a manual clear override an active return case", () => {
+  it("keeps a manually cleared sale hidden even if it later has a return case", () => {
     const result = calculateSaleAvailability([
       sale({
         manuallyClearedAt: new Date("2026-03-10T12:00:00.000Z"),
