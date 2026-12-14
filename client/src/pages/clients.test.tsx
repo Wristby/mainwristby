@@ -1,10 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
+import { isValidElement, type ReactElement } from "react";
 import type { Client } from "@shared/schema";
 import Clients from "./clients";
 import { filterProfilesByType } from "@/lib/client-directory";
+import { ClientDirectoryPanel } from "@/components/clients/client-directory-panel";
 
-const routeState = vi.hoisted(() => ({ search: "" }));
+const routeState = vi.hoisted(() => ({ search: "", setLocation: vi.fn() }));
 const fixtures = [
   { id: 11, name: "Mara Ellison", email: "mara@example.test", type: "client", isVip: true },
   { id: 12, name: "Atelier Horloger", email: "trade@example.test", type: "dealer", isVip: false },
@@ -19,9 +21,59 @@ vi.mock("@/hooks/use-clients", () => ({
 vi.mock("@/components/legacy-buyer-sync", () => ({ LegacyBuyerSync: () => null }));
 vi.mock("@/hooks/use-toast", () => ({ useToast: () => ({ toast: vi.fn() }) }));
 vi.mock("wouter", () => ({
-  useLocation: () => ["/clients", vi.fn()],
+  useLocation: () => ["/clients", routeState.setLocation],
   useSearch: () => routeState.search,
 }));
+
+function findElementPath(
+  node: unknown,
+  predicate: (element: ReactElement) => boolean,
+  ancestors: ReactElement[] = [],
+): ReactElement[] | undefined {
+  if (Array.isArray(node)) {
+    for (const child of node) {
+      const path = findElementPath(child, predicate, ancestors);
+      if (path) return path;
+    }
+    return undefined;
+  }
+
+  if (!isValidElement(node)) return undefined;
+
+  const element = node as ReactElement;
+  const path = [...ancestors, element];
+  if (predicate(element)) return path;
+  return findElementPath(element.props.children, predicate, path);
+}
+
+function dispatchClick(path: ReactElement[]) {
+  let propagationStopped = false;
+  const event = {
+    target: path[path.length - 1],
+    currentTarget: null as ReactElement | null,
+    stopPropagation: () => { propagationStopped = true; },
+  };
+
+  for (const element of [...path].reverse()) {
+    event.currentTarget = element;
+    element.props.onClick?.(event);
+    if (propagationStopped) break;
+  }
+}
+
+function dispatchKeyDown(path: ReactElement[], key: string) {
+  const event = {
+    key,
+    target: path[path.length - 1],
+    currentTarget: null as ReactElement | null,
+    preventDefault: vi.fn(),
+  };
+
+  for (const element of [...path].reverse()) {
+    event.currentTarget = element;
+    element.props.onKeyDown?.(event);
+  }
+}
 
 describe("Client & Dealers directory", () => {
   it("filters shared profile records by selected role and searches matching contact details", () => {
@@ -59,5 +111,47 @@ describe("Client & Dealers directory", () => {
     expect(html).toContain("Atelier Horloger");
     expect(html).not.toContain("Mara Ellison");
     routeState.search = "";
+  });
+
+  it("keeps website and Delete activation separate from profile navigation", () => {
+    routeState.setLocation.mockClear();
+    const onDelete = vi.fn();
+    const panel = ClientDirectoryPanel({
+      profileType: "client",
+      profiles: [{
+        id: 11,
+        name: "Mara Ellison",
+        type: "client",
+        website: "mara.example.test",
+      } as Client],
+      search: "",
+      onSearchChange: vi.fn(),
+      isLoading: false,
+      isError: false,
+      onRetry: vi.fn(),
+      onDelete,
+      isDeleting: false,
+    });
+
+    const websitePath = findElementPath(panel, (element) => element.type === "a");
+    expect(websitePath).toBeDefined();
+    const website = websitePath![websitePath!.length - 1];
+    expect(website.props.href).toBe("https://mara.example.test");
+    expect(website.props.target).toBe("_blank");
+    for (const key of ["Enter", " "]) dispatchKeyDown(websitePath!, key);
+    dispatchClick(websitePath!);
+    expect(routeState.setLocation).not.toHaveBeenCalled();
+    expect(onDelete).not.toHaveBeenCalled();
+
+    const deletePath = findElementPath(
+      panel,
+      (element) => element.props["aria-label"] === "Delete Mara Ellison",
+    );
+    expect(deletePath).toBeDefined();
+    for (const key of ["Enter", " "]) dispatchKeyDown(deletePath!, key);
+    dispatchClick(deletePath!);
+    expect(onDelete).toHaveBeenCalledOnce();
+    expect(onDelete).toHaveBeenCalledWith(11, "Mara Ellison", "client");
+    expect(routeState.setLocation).not.toHaveBeenCalled();
   });
 });
