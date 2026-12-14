@@ -29,7 +29,7 @@ describe("Client & Dealers directory", () => {
 
   it("renders the requested tabs, active add/search labels, and profile-opening affordance", () => {
     const html = renderToStaticMarkup(<Clients />);
-    expect(html).toContain("Client &amp; Dealers");
+    expect(html).toContain("Clients &amp; Dealers");
     expect(html).toContain(">Clients");
     expect(html).toContain(">Dealers");
     expect(html).toContain('aria-label="Search clients"');

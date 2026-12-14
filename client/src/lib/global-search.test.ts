@@ -28,6 +28,17 @@ const clients = [{
   country: "Netherlands",
   type: "client",
   notes: null,
+}, {
+  id: 8,
+  name: "Amsterdam Watch Trading",
+  email: "trade@example.com",
+  phone: null,
+  socialHandle: null,
+  website: null,
+  city: "Amsterdam",
+  country: "Netherlands",
+  type: "dealer",
+  notes: null,
 } as unknown as Client];
 
 const personalWatches = [{
@@ -53,6 +64,11 @@ describe("global app search", () => {
       title: "Alex Buyer",
       href: "/clients/7",
       category: "Client",
+    });
+    expect(searchApp("trade@example.com", inventory, clients, personalWatches)[0]).toMatchObject({
+      title: "Amsterdam Watch Trading",
+      href: "/clients/8",
+      category: "Dealer",
     });
     expect(searchApp("omega", inventory, clients, personalWatches)[0]).toMatchObject({
       title: "Omega Speedmaster",

@@ -98,7 +98,7 @@ export default function Clients() {
       <LegacyBuyerSync clients={clients} />
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
-          <h2 className="text-3xl font-bold tracking-tight text-slate-900">Client &amp; Dealers</h2>
+          <h2 className="text-3xl font-bold tracking-tight text-slate-900">Clients &amp; Dealers</h2>
           <p className="text-slate-500 mt-1">A clear view of the people and partners behind every deal.</p>
         </div>
         <Dialog open={isCreateOpen} onOpenChange={setIsCreateOpen}>

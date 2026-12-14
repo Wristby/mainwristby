@@ -53,7 +53,7 @@ export function GlobalSearch() {
           onClick={() => setOpen(true)}
         >
           <Search aria-hidden="true" className="wm-global-search-icon" />
-          <span>Search watches, clients, or ask AI</span>
+          <span>Search watches, clients &amp; dealers, or ask AI</span>
           <kbd aria-hidden="true">Ctrl K</kbd>
         </button>
       </div>
@@ -62,7 +62,7 @@ export function GlobalSearch() {
           <DialogHeader className="pr-10 text-left">
             <DialogTitle>Search across WRISTBY</DialogTitle>
             <DialogDescription>
-              Search watches, clients, personal collection, and app pages.
+              Search watches, clients and dealers, personal collection, and app pages.
             </DialogDescription>
           </DialogHeader>
           {open && (

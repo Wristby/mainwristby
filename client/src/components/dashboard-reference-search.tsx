@@ -201,15 +201,15 @@ export function DashboardReferenceSearch({
       : aiError
         ? aiError
         : isClientScope && clientsLoading
-          ? "Loading client records…"
+      ? "Loading client and dealer records…"
           : isClientScope && clientsUnavailable
-            ? "Client records could not be loaded. Refresh the page to try again."
+            ? "Client and dealer records could not be loaded. Refresh the page to try again."
     : !hasQuery
-      ? isClientScope ? "Type to search saved client records." : ""
+      ? isClientScope ? "Type to search saved client and dealer records." : ""
     : isClientScope
       ? clientMatches.length === 0
-        ? `No clients found for “${query.trim()}”.`
-        : `${clientMatches.length} ${clientMatches.length === 1 ? "client" : "clients"} found.`
+        ? `No client or dealer profiles found for “${query.trim()}”.`
+        : `${clientMatches.length} ${clientMatches.length === 1 ? "profile" : "profiles"} found.`
     : aggregateResult
       ? aggregateResult.type === "count"
         ? "Verified total calculated from matching inventory records."
@@ -223,7 +223,7 @@ export function DashboardReferenceSearch({
       : `${matches.length} ${matches.length === 1 ? "watch" : "watches"} found${searchMode === "natural" ? " from your AI filters" : ""}.`;
 
   return (
-    <section className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm sm:p-5" aria-label="Inventory and client search">
+    <section className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm sm:p-5" aria-label="Inventory, Clients & Dealers search">
       <div className="mb-3 flex gap-2" role="group" aria-label="Search category">
         {(["watches", "clients"] as const).map((scope) => (
           <button
@@ -237,14 +237,14 @@ export function DashboardReferenceSearch({
                 : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
             }`}
           >
-            {scope === "watches" ? "Watches" : "Clients"}
+            {scope === "watches" ? "Watches" : "Clients & Dealers"}
           </button>
         ))}
       </div>
 
       <form onSubmit={handleSubmit} role="search" className="relative">
         <label htmlFor="dashboard-reference-search" className="sr-only">
-          {searchScope === "clients" ? "Search clients by any saved detail" : "Search watches by brand, model, reference, or serial number"}
+          {searchScope === "clients" ? "Search clients and dealers by any saved detail" : "Search watches by brand, model, reference, or serial number"}
         </label>
         <div className="relative">
           <svg
@@ -266,7 +266,7 @@ export function DashboardReferenceSearch({
             value={query}
             onChange={(event) => handleQueryChange(event.currentTarget.value)}
             onKeyDown={handleKeyDown}
-            placeholder={isClientScope ? "Search saved client details…" : "Search watches by brand, reference, or serial…"}
+            placeholder={isClientScope ? "Search saved client and dealer details…" : "Search watches by brand, reference, or serial…"}
             className="h-11 w-full rounded-md border border-slate-200 bg-slate-50 pl-10 pr-11 text-base text-slate-900 outline-none transition-[border-color,box-shadow,background-color] placeholder:text-slate-400 focus:border-emerald-600 focus:bg-white focus:ring-2 focus:ring-emerald-600/15 md:text-sm"
           />
           {query.length > 0 && (
@@ -392,8 +392,8 @@ export function DashboardReferenceSearch({
 
       {resultsVisible && isClientScope && !clientsLoading && !clientsUnavailable && clientMatches.length > 0 && (
         <div>
-          <h3 className="mb-1 text-xs font-semibold text-slate-600">Matching clients ({clientMatches.length})</h3>
-          <ul ref={resultsRef} aria-label="Matching clients" className="mt-2 max-h-72 overflow-y-auto overscroll-contain rounded-md border border-slate-200 bg-white shadow-sm">
+          <h3 className="mb-1 text-xs font-semibold text-slate-600">Matching clients and dealers ({clientMatches.length})</h3>
+          <ul ref={resultsRef} aria-label="Matching clients and dealers" className="mt-2 max-h-72 overflow-y-auto overscroll-contain rounded-md border border-slate-200 bg-white shadow-sm">
             {clientMatches.map((client, index) => {
               const contactDetails = [client.email, client.phone, client.country].filter(Boolean);
               return (

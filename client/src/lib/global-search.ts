@@ -11,7 +11,7 @@ export type GlobalSearchResult = {
 const PAGE_RESULTS = [
   { title: "Dashboard", detail: "Overview and quick actions", href: "/" },
   { title: "Inventory", detail: "Watch stock and records", href: "/inventory" },
-  { title: "Clients", detail: "Clients and dealers", href: "/clients" },
+  { title: "Clients & Dealers", detail: "Search client and dealer profiles", href: "/clients" },
   { title: "Financials", detail: "Sales proceeds and profit", href: "/financials" },
   { title: "Payments", detail: "Credit and payment tracking", href: "/payments" },
   { title: "Analytics", detail: "Business performance", href: "/analytics" },
@@ -70,7 +70,7 @@ export function searchApp(
         title: client.name,
         detail: [client.type, client.email || client.phone].filter(Boolean).join(" · "),
         href: `/clients/${client.id}`,
-        category: "Client",
+        category: client.type === "dealer" ? "Dealer" : "Client",
       });
     }
   }
