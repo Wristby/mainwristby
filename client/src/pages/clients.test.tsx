@@ -32,10 +32,15 @@ describe("Client & Dealers directory", () => {
     expect(html).toContain("Clients &amp; Dealers");
     expect(html).toContain(">Clients");
     expect(html).toContain(">Dealers");
+    expect(html).toContain('role="tablist"');
+    expect(html).toContain('aria-label="Profile type"');
+    expect(html).toContain('role="tab" aria-selected="true"');
+    expect(html).toContain('role="tab" aria-selected="false"');
+    expect(html).toContain('role="tabpanel" aria-labelledby=');
     expect(html).toContain('aria-label="Search clients"');
     expect(html).toContain("Search clients...");
     expect(html).toContain("Add Client");
-    expect(html).toContain('aria-label="Open Mara Ellison profile"');
+    expect(html).toContain('role="link" tabindex="0" aria-label="Open Mara Ellison profile"');
     expect(html).not.toContain("Atelier Horloger");
   });
 });
