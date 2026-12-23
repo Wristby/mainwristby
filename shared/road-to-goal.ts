@@ -9,6 +9,35 @@ export const DEFAULT_ROLLING_PROFIT_GOAL_CENTS = 10_000_000;
 export const rollingProfitGoalCentsSchema = z.number().finite().int().min(100).max(1_000_000_000_000);
 export const cashPlanningAmountCentsSchema = z.number().safe().int().min(0).max(1_000_000_000_000);
 
+export const roadToGoalScenarioInputSchema = z.object({
+  monthlySales: z.number().finite().min(0).max(1_000),
+  averageProfitPerSaleAfterExpensesCents: z.number().safe().int().min(-100_000_000).max(100_000_000),
+  stockTurnaroundMonths: z.number().finite().min(0).max(36),
+  averagePurchasePriceCents: z.number().safe().int().min(0).max(1_000_000_000).nullable(),
+  availableBusinessCashCents: cashPlanningAmountCentsSchema,
+  knownNearTermObligationsCents: cashPlanningAmountCentsSchema,
+});
+
+const roadToGoalScenarioProjectionMonthSchema = z.object({
+  monthKey: z.string(),
+  monthOffset: z.number().int().min(1).max(12),
+  projectedProfitCents: z.number().safe().int(),
+  rollingProfitCents: z.number().safe().int(),
+  goalReached: z.boolean(),
+});
+
+export const roadToGoalScenarioSchema = z.object({
+  assumptions: roadToGoalScenarioInputSchema,
+  currentRollingProfitCents: z.number().safe().int(),
+  goalCents: z.number().safe().int().nonnegative(),
+  projectedMonthlyProfitCents: z.number().safe().int(),
+  projectedAnnualProfitCents: z.number().safe().int(),
+  targetAttainmentMonth: z.number().int().min(0).max(12).nullable(),
+  stockWorkingCapitalCents: z.number().safe().int().nonnegative().nullable(),
+  estimatedFundingGapCents: z.number().safe().int().nonnegative().nullable(),
+  projections: z.array(roadToGoalScenarioProjectionMonthSchema).length(12),
+});
+
 export function estimateRoadToGoalFundingGapCents({
   inventoryBudgetCents,
   availableBusinessCashCents,
@@ -106,6 +135,8 @@ export const roadToGoalAnalysisSchema = z.object({
 
 export type RoadToGoalSummary = z.infer<typeof roadToGoalSummarySchema>;
 export type RoadToGoalAnalysis = z.infer<typeof roadToGoalAnalysisSchema>;
+export type RoadToGoalScenarioInput = z.infer<typeof roadToGoalScenarioInputSchema>;
+export type RoadToGoalScenario = z.infer<typeof roadToGoalScenarioSchema>;
 
 export type RoadToGoalWatch = Pick<
   InventoryItem,
@@ -171,6 +202,13 @@ function getTrailingMonthKeys(now: Date): string[] {
     const month = (value % 12) + 1;
     return `${year}-${String(month).padStart(2, "0")}`;
   });
+}
+
+function nextMonthKey(key: string): string {
+  const [year, month] = key.split("-").map(Number);
+  const nextMonth = month === 12 ? 1 : month + 1;
+  const nextYear = month === 12 ? year + 1 : year;
+  return `${nextYear}-${String(nextMonth).padStart(2, "0")}`;
 }
 
 function formatMonth(key: string, options: Intl.DateTimeFormatOptions): string {
@@ -393,5 +431,67 @@ export function buildRoadToGoalSummary({
     expensesByCategory: Array.from(expenseTotals, ([category, values]) => ({ category, ...values }))
       .sort((a, b) => b.amountCents - a.amountCents)
       .slice(0, 12),
+  });
+}
+
+/**
+ * Models the next twelve rolling-window positions without changing actual
+ * inventory, expense, or cash-planning records.
+ */
+export function buildRoadToGoalScenario(
+  summary: RoadToGoalSummary,
+  input: RoadToGoalScenarioInput,
+): RoadToGoalScenario {
+  const assumptions = roadToGoalScenarioInputSchema.parse(input);
+  const projectedMonthlyProfitCents = Math.round(
+    assumptions.monthlySales * assumptions.averageProfitPerSaleAfterExpensesCents,
+  );
+  const projectedAnnualProfitCents = projectedMonthlyProfitCents * 12;
+  const rollingWindow = summary.months.map((month) => month.profitAfterExpensesCents);
+  const currentRollingProfitCents = rollingWindow.reduce((total, month) => total + month, 0);
+  let targetAttainmentMonth: number | null = currentRollingProfitCents >= summary.goalCents ? 0 : null;
+  let monthKey = nextMonthKey(summary.windowEndKey);
+  const projections = Array.from({ length: 12 }, (_, index) => {
+    rollingWindow.shift();
+    rollingWindow.push(projectedMonthlyProfitCents);
+    const rollingProfitCents = rollingWindow.reduce((total, month) => total + month, 0);
+    const goalReached = rollingProfitCents >= summary.goalCents;
+    const monthOffset = index + 1;
+    if (targetAttainmentMonth == null && goalReached) {
+      targetAttainmentMonth = monthOffset;
+    }
+    const projection = {
+      monthKey,
+      monthOffset,
+      projectedProfitCents: projectedMonthlyProfitCents,
+      rollingProfitCents,
+      goalReached,
+    };
+    monthKey = nextMonthKey(monthKey);
+    return projection;
+  });
+
+  const stockWorkingCapitalCents = assumptions.averagePurchasePriceCents == null
+    ? null
+    : Math.max(0, Math.round(
+      assumptions.monthlySales
+        * assumptions.averagePurchasePriceCents
+        * assumptions.stockTurnaroundMonths,
+    ));
+
+  return roadToGoalScenarioSchema.parse({
+    assumptions,
+    currentRollingProfitCents,
+    goalCents: summary.goalCents,
+    projectedMonthlyProfitCents,
+    projectedAnnualProfitCents,
+    targetAttainmentMonth,
+    stockWorkingCapitalCents,
+    estimatedFundingGapCents: estimateRoadToGoalFundingGapCents({
+      inventoryBudgetCents: stockWorkingCapitalCents,
+      availableBusinessCashCents: assumptions.availableBusinessCashCents,
+      knownNearTermObligationsCents: assumptions.knownNearTermObligationsCents,
+    }),
+    projections,
   });
 }

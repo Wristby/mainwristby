@@ -33,7 +33,12 @@ import { Label } from "@/components/ui/label";
 import { useAnalyzeRoadToGoal, useRoadToGoalSummary } from "@/hooks/use-road-to-goal";
 import { useUpdateSetting } from "@/hooks/use-settings";
 import { useToast } from "@/hooks/use-toast";
-import type { RoadToGoalAnalysis, RoadToGoalSummary } from "@shared/road-to-goal";
+import {
+  buildRoadToGoalScenario,
+  type RoadToGoalAnalysis,
+  type RoadToGoalScenarioInput,
+  type RoadToGoalSummary,
+} from "@shared/road-to-goal";
 
 const MONEY = new Intl.NumberFormat("de-DE", {
   style: "currency",
@@ -585,6 +590,218 @@ function AnalysisCard() {
   );
 }
 
+function ScenarioComparison({ summary }: { summary: RoadToGoalSummary }) {
+  const [monthlySales, setMonthlySales] = useState(summary.capital.currentSalesPerMonth.toFixed(1));
+  const [profitPerSale, setProfitPerSale] = useState(
+    summary.capital.averageProfitPerSaleAfterExpensesCents == null
+      ? ""
+      : (summary.capital.averageProfitPerSaleAfterExpensesCents / 100).toFixed(2),
+  );
+  const [turnaroundMonths, setTurnaroundMonths] = useState("2");
+  const [averagePurchasePrice, setAveragePurchasePrice] = useState(
+    summary.capital.averagePurchasePriceCents == null
+      ? ""
+      : (summary.capital.averagePurchasePriceCents / 100).toFixed(2),
+  );
+  const [availableCash, setAvailableCash] = useState(
+    (summary.cashPlanning.availableBusinessCashCents / 100).toFixed(2),
+  );
+  const [obligations, setObligations] = useState(
+    (summary.cashPlanning.knownNearTermObligationsCents / 100).toFixed(2),
+  );
+
+  const boundedNumber = (raw: string, fallback: number, min: number, max: number) => {
+    const parsed = Number(raw);
+    return Number.isFinite(parsed) ? Math.max(min, Math.min(max, parsed)) : fallback;
+  };
+  const eurosToCents = (
+    raw: string,
+    fallback: number,
+    maxEuros = 10_000_000_000,
+    allowNegative = false,
+  ) => {
+    const min = allowNegative ? -maxEuros : 0;
+    const amount = boundedNumber(raw, fallback / 100, min, maxEuros);
+    return Math.round(amount * 100);
+  };
+  const input: RoadToGoalScenarioInput = {
+    monthlySales: boundedNumber(monthlySales, summary.capital.currentSalesPerMonth, 0, 10_000),
+    averageProfitPerSaleAfterExpensesCents: eurosToCents(
+      profitPerSale,
+      summary.capital.averageProfitPerSaleAfterExpensesCents ?? 0,
+      1_000_000,
+      true,
+    ),
+    stockTurnaroundMonths: boundedNumber(turnaroundMonths, 2, 0, 36),
+    averagePurchasePriceCents: averagePurchasePrice.trim()
+      ? eurosToCents(averagePurchasePrice, summary.capital.averagePurchasePriceCents ?? 0, 10_000_000)
+      : null,
+    availableBusinessCashCents: eurosToCents(availableCash, summary.cashPlanning.availableBusinessCashCents),
+    knownNearTermObligationsCents: eurosToCents(obligations, summary.cashPlanning.knownNearTermObligationsCents),
+  };
+  const scenario = buildRoadToGoalScenario(summary, input);
+  const projectedProgress = scenario.goalCents > 0
+    ? (scenario.projections[11].rollingProfitCents / scenario.goalCents) * 100
+    : 0;
+  const attainmentLabel = scenario.targetAttainmentMonth === 0
+    ? "Already at goal"
+    : scenario.targetAttainmentMonth == null
+      ? "Not reached in 12 months"
+      : `Month ${scenario.targetAttainmentMonth}`;
+  const chartData = scenario.projections.map((point) => ({
+    ...point,
+    monthLabel: new Intl.DateTimeFormat("en-GB", { month: "short" }).format(
+      new Date(`${point.monthKey}-15T12:00:00Z`),
+    ),
+  }));
+  const fieldClass = "mt-1";
+
+  return (
+    <Card className="overflow-hidden border-[#cbd9d3] bg-[#f7faf8] shadow-sm" data-testid="road-to-goal-scenario">
+      <CardContent className="p-5 sm:p-7">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="max-w-2xl">
+            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-emerald-800">Planning sandbox · not recorded</p>
+            <h2 className="mt-2 text-2xl font-bold tracking-tight text-slate-900">Compare a possible pace</h2>
+            <p className="mt-2 text-sm leading-6 text-slate-600">
+              Adjust the assumptions to see how a steady monthly result could change your rolling twelve-month profit.
+              These values stay in this view and never change your inventory, expenses, or saved cash figures.
+            </p>
+          </div>
+          <span className="rounded-full border border-emerald-200 bg-white px-3 py-1.5 text-xs font-semibold text-emerald-900">
+            Forecast · next 12 months
+          </span>
+        </div>
+
+        <div className="mt-6 grid gap-6 xl:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
+          <section aria-labelledby="scenario-inputs-heading" className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
+            <div className="flex items-center gap-2">
+              <Wallet className="h-4 w-4 text-emerald-800" aria-hidden="true" />
+              <h3 id="scenario-inputs-heading" className="text-sm font-bold text-slate-900">Scenario assumptions</h3>
+            </div>
+            <p className="mt-1 text-xs leading-5 text-slate-500">Starting points use your recent records where available. Change any value to test a different plan.</p>
+            <div className="mt-4 grid gap-x-4 gap-y-4 sm:grid-cols-2">
+              <div>
+                <Label htmlFor="scenario-monthly-sales">Sales per month</Label>
+                <Input id="scenario-monthly-sales" className={fieldClass} type="number" inputMode="decimal" min="0" max="1000" step="0.1" value={monthlySales} onChange={(event) => setMonthlySales(event.target.value)} />
+              </div>
+              <div>
+                <Label htmlFor="scenario-profit-sale">Average after-expense profit per sale (€)</Label>
+                <Input id="scenario-profit-sale" className={fieldClass} type="number" inputMode="decimal" min="-1000000" max="1000000" step="0.01" value={profitPerSale} onChange={(event) => setProfitPerSale(event.target.value)} />
+              </div>
+              <div>
+                <Label htmlFor="scenario-turnaround">Stock turnaround (months)</Label>
+                <Input id="scenario-turnaround" className={fieldClass} type="number" inputMode="decimal" min="0" max="36" step="0.5" value={turnaroundMonths} onChange={(event) => setTurnaroundMonths(event.target.value)} />
+              </div>
+              <div>
+                <Label htmlFor="scenario-purchase-price">Average purchase price (€)</Label>
+                <Input id="scenario-purchase-price" className={fieldClass} type="number" inputMode="decimal" min="0" max="10000000" step="0.01" placeholder="Not available" value={averagePurchasePrice} onChange={(event) => setAveragePurchasePrice(event.target.value)} aria-describedby="scenario-purchase-hint" />
+                <p id="scenario-purchase-hint" className="mt-1 text-[11px] leading-4 text-slate-500">Leave blank if no recorded average is available.</p>
+              </div>
+              <div>
+                <Label htmlFor="scenario-cash">Available business cash (€)</Label>
+                <Input id="scenario-cash" className={fieldClass} type="number" inputMode="decimal" min="0" max="10000000000" step="0.01" value={availableCash} onChange={(event) => setAvailableCash(event.target.value)} />
+              </div>
+              <div>
+                <Label htmlFor="scenario-obligations">Near-term obligations (€)</Label>
+                <Input id="scenario-obligations" className={fieldClass} type="number" inputMode="decimal" min="0" max="10000000000" step="0.01" value={obligations} onChange={(event) => setObligations(event.target.value)} />
+              </div>
+            </div>
+            <p className="mt-4 flex gap-2 rounded-lg bg-amber-50 px-3 py-2.5 text-xs leading-5 text-amber-950">
+              <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+              Projection holds this sales and profit pace constant. It is a planning illustration, not a cash-flow forecast or financial advice.
+            </p>
+          </section>
+
+          <section aria-labelledby="scenario-results-heading" className="min-w-0">
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="rounded-xl bg-[#103d32] p-4 text-white">
+                <p className="text-xs font-semibold uppercase tracking-wide text-emerald-100">Current actual rolling profit</p>
+                <p className="mt-1 text-2xl font-bold tabular-nums">{money(scenario.currentRollingProfitCents, true)}</p>
+                <p className="mt-1 text-xs text-emerald-100">Recorded history · latest 12 months</p>
+              </div>
+              <div className="rounded-xl border border-emerald-200 bg-white p-4">
+                <p className="text-xs font-semibold uppercase tracking-wide text-emerald-800">Projected rolling profit · month 12</p>
+                <p className="mt-1 text-2xl font-bold tabular-nums text-slate-900">{money(scenario.projections[11].rollingProfitCents, true)}</p>
+                <p className="mt-1 text-xs text-slate-600">{percent(projectedProgress)} of {money(scenario.goalCents)} goal</p>
+              </div>
+            </div>
+            <div className="mt-3 grid gap-3 sm:grid-cols-3">
+              <div className="rounded-xl border border-slate-200 bg-white p-3.5">
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Projected monthly profit</p>
+                <p className="mt-1 text-lg font-bold tabular-nums text-slate-900">{money(scenario.projectedMonthlyProfitCents, true)}</p>
+              </div>
+              <div className="rounded-xl border border-slate-200 bg-white p-3.5">
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Goal attainment</p>
+                <p className="mt-1 text-lg font-bold text-slate-900">{attainmentLabel}</p>
+              </div>
+              <div className="rounded-xl border border-slate-200 bg-white p-3.5">
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Estimated funding gap</p>
+                <p className="mt-1 text-lg font-bold tabular-nums text-slate-900">
+                  {scenario.estimatedFundingGapCents == null ? "Not available" : money(scenario.estimatedFundingGapCents, true)}
+                </p>
+              </div>
+            </div>
+            <div className="mt-4 rounded-xl border border-slate-200 bg-white p-4">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <h3 id="scenario-results-heading" className="text-sm font-bold text-slate-900">Rolling result against goal</h3>
+                  <p className="mt-1 text-xs text-slate-500">The actual 12-month total is shown above; every point below is a forward projection.</p>
+                </div>
+                <span className="inline-flex items-center gap-2 text-xs font-medium text-slate-600"><span className="h-0.5 w-5 bg-emerald-700" />Projected rolling profit</span>
+              </div>
+              <div className="mt-3 h-[250px] w-full" role="img" aria-label={`Projected rolling profit for the next twelve months compared with the ${money(scenario.goalCents)} goal.`}>
+                <ResponsiveContainer width="100%" height="100%">
+                  <LineChart data={chartData} margin={{ top: 10, right: 12, left: 4, bottom: 2 }} accessibilityLayer>
+                    <CartesianGrid stroke="#e8edf0" vertical={false} />
+                    <XAxis dataKey="monthLabel" tick={{ fontSize: 10, fill: "#64748b" }} axisLine={false} tickLine={false} minTickGap={8} />
+                    <YAxis tickFormatter={(value) => MONEY.format(Number(value) / 100)} tick={{ fontSize: 10, fill: "#64748b" }} axisLine={false} tickLine={false} width={68} />
+                    <Tooltip
+                      labelFormatter={(label) => String(label)}
+                      formatter={(value) => [money(Number(value), true), "Projected rolling profit"]}
+                      contentStyle={{ border: "1px solid #dce5e2", borderRadius: 12, boxShadow: "0 8px 28px rgba(15,23,42,.12)" }}
+                    />
+                    <ReferenceLine y={scenario.goalCents} stroke="#b7791f" strokeDasharray="5 4" label={{ value: "Goal", position: "insideTopRight", fill: "#8a5b13", fontSize: 11 }} />
+                    <Line type="monotone" dataKey="rollingProfitCents" name="Projected rolling profit" stroke="#167253" strokeWidth={3} dot={{ r: 3, fill: "#167253" }} activeDot={{ r: 5 }} />
+                  </LineChart>
+                </ResponsiveContainer>
+              </div>
+              <div className="mt-2 flex flex-wrap gap-x-5 gap-y-2 text-xs text-slate-600">
+                <span><span className="font-semibold text-slate-900">Stock working capital:</span> {scenario.stockWorkingCapitalCents == null ? "Not available" : money(scenario.stockWorkingCapitalCents, true)}</span>
+                <span><span className="font-semibold text-slate-900">Annualized at this pace:</span> {money(scenario.projectedAnnualProfitCents, true)}</span>
+              </div>
+              <details className="group mt-4 rounded-lg border border-slate-200 bg-[#f8faf9]">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-3 py-3 text-sm font-semibold text-slate-700">
+                  View the 12-month projection
+                  <ChevronDown className="h-4 w-4 transition-transform group-open:rotate-180" aria-hidden="true" />
+                </summary>
+                <div className="overflow-x-auto border-t border-slate-200">
+                  <table className="w-full min-w-[520px] text-left text-sm">
+                    <caption className="sr-only">Forecast monthly profit and projected rolling profit compared with the goal</caption>
+                    <thead className="bg-white text-[11px] uppercase tracking-wide text-slate-500">
+                      <tr><th scope="col" className="px-3 py-2.5">Forecast month</th><th scope="col" className="px-3 py-2.5 text-right">Monthly profit</th><th scope="col" className="px-3 py-2.5 text-right">Rolling result</th><th scope="col" className="px-3 py-2.5 text-right">Goal</th></tr>
+                    </thead>
+                    <tbody>
+                      {scenario.projections.map((point) => (
+                        <tr key={point.monthKey} className="border-t border-slate-200">
+                          <th scope="row" className="whitespace-nowrap px-3 py-2.5 font-medium text-slate-700">{point.monthKey}</th>
+                          <td className="px-3 py-2.5 text-right tabular-nums text-slate-600">{money(point.projectedProfitCents, true)}</td>
+                          <td className="px-3 py-2.5 text-right font-semibold tabular-nums text-slate-900">{money(point.rollingProfitCents, true)}</td>
+                          <td className={`px-3 py-2.5 text-right font-medium ${point.goalReached ? "text-emerald-800" : "text-amber-800"}`}>{point.goalReached ? "Reached" : "Below"}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </details>
+            </div>
+          </section>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
 export default function RoadToGoal() {
   const summaryQuery = useRoadToGoalSummary();
   const [refreshedAt, setRefreshedAt] = useState<string | null>(null);
@@ -701,6 +918,8 @@ export default function RoadToGoal() {
       )}
 
       <ProfitChart summary={summary} />
+
+      <ScenarioComparison summary={summary} />
 
       <section className="grid gap-4 xl:grid-cols-2" aria-label="Sales pace and analysis">
         <CapitalCard summary={summary} />
