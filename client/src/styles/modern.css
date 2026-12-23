@@ -85,6 +85,11 @@
   .wristby-modern *, .wristby-modern *::before, .wristby-modern *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
 }
 .wristby-modern main { background: var(--wm-paper); }
+.wristby-modern .road-to-goal-hero {
+  background-color: #103d32;
+  background-image: linear-gradient(135deg, #103d32 0%, #14513f 55%, #20775a 100%);
+  color: #fff;
+}
 .wristby-modern header .wm-menu-button { color: #f2f4eb; min-width: 44px; min-height: 44px; }
 .wristby-modern [class*="rounded-xl"][class*="border"],
 .wristby-modern [class*="rounded-lg"][class*="border"] { border-color: var(--wm-line); }

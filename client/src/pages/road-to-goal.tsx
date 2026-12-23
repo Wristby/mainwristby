@@ -165,7 +165,7 @@ function GoalProgressCard({ summary }: { summary: RoadToGoalSummary }) {
   const gap = summary.goalCents - actual;
 
   return (
-    <Card className="overflow-hidden border-emerald-900/10 bg-gradient-to-br from-[#103d32] via-[#14513f] to-[#20775a] text-white shadow-md">
+    <Card className="road-to-goal-hero overflow-hidden border-emerald-900/10 text-white shadow-md">
       <CardContent className="p-6 sm:p-7">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
