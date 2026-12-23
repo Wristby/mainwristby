@@ -16,6 +16,7 @@ const Clients = lazy(() => import("@/pages/clients"));
 const ClientDetail = lazy(() => import("@/pages/client-detail"));
 const Financials = lazy(() => import("@/pages/financials"));
 const Analytics = lazy(() => import("@/pages/analytics"));
+const RoadToGoal = lazy(() => import("@/pages/road-to-goal"));
 const Admin = lazy(() => import("@/pages/admin"));
 const Payments = lazy(() => import("@/pages/payments"));
 const WatchUniverse = lazy(() => import("@/pages/watch-universe"));
@@ -111,6 +112,9 @@ function Router() {
       </Route>
       <Route path="/analytics">
         <ProtectedRoute component={Analytics} />
+      </Route>
+      <Route path="/road-to-goal">
+        <ProtectedRoute component={RoadToGoal} />
       </Route>
       <Route path="/sales-patterns">
         <ProtectedRoute component={SalesPatterns} />

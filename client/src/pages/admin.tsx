@@ -751,6 +751,24 @@ export default function Admin() {
           />
         </CollapsibleSection>
 
+        <CollapsibleSection title="Rolling 12-Month Profit Goal" icon={Target}>
+          <div className="max-w-xl space-y-2">
+            <NumberSetting
+              label="Rolling 12-Month Profit Goal (EUR)"
+              value={settings.rolling_12_month_profit_goal / 100}
+              onSave={(v) => saveSetting("rolling_12_month_profit_goal", Math.round(v * 100))}
+              prefix="€"
+              step={100}
+              min={1}
+              max={10_000_000_000}
+              testId="rolling-12-month-profit-goal"
+            />
+            <p className="text-xs leading-5 text-slate-500">
+              This goal is used on the Road to Goal page. Its monthly pace is calculated as the rolling goal divided by 12. The goal is measured after recorded business expenses and before the separate VAT estimate.
+            </p>
+          </div>
+        </CollapsibleSection>
+
         <CollapsibleSection title="Warranties" icon={Clock}>
           <div className="max-w-xl space-y-2">
             <Label htmlFor="default-warranty-months">Default store warranty term</Label>

@@ -18,6 +18,10 @@ import {
   chrono24ListingScrapeResultSchema,
   chrono24ListingUpdateInputSchema,
 } from './chrono24-listings';
+import {
+  roadToGoalAnalysisSchema,
+  roadToGoalSummarySchema,
+} from './road-to-goal';
 
 // Helper to transform date strings to Date objects or null
 const dateStringToDate = z.union([
@@ -525,6 +529,23 @@ export const api = {
           soldInventoryCount: z.number(),
           turnRate: z.number(),
         }),
+      },
+    },
+  },
+  roadToGoal: {
+    summary: {
+      method: "GET" as const,
+      path: "/api/road-to-goal",
+      responses: { 200: roadToGoalSummarySchema },
+    },
+    analyze: {
+      method: "POST" as const,
+      path: "/api/road-to-goal/analyze",
+      input: z.object({}).strict(),
+      responses: {
+        200: roadToGoalAnalysisSchema,
+        502: errorSchemas.internal,
+        503: errorSchemas.internal,
       },
     },
   },

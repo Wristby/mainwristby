@@ -6,6 +6,8 @@ const fixture = vi.hoisted(() => ({
   query: vi.fn(),
   userExists: true,
   settings: {} as Record<string, unknown>,
+  inventory: [] as any[],
+  expenses: [] as any[],
 }));
 vi.mock("../../../server/db", () => ({
   pool: { query: fixture.query },
@@ -33,6 +35,8 @@ vi.mock("../../../server/storage", () => ({
     getClients: async () => [{ id: 1 }],
     getAllSettings: async () => ({}),
     upsertSetting: async () => undefined,
+    getInventoryItems: async () => fixture.inventory,
+    getExpenses: async () => fixture.expenses,
   },
 }));
 import {
@@ -55,6 +59,8 @@ beforeEach(() => {
   vi.stubEnv("NODE_ENV", "test");
   fixture.userExists = true;
   fixture.settings = {};
+  fixture.inventory = [];
+  fixture.expenses = [];
   fixture.query.mockReset();
   fixture.query.mockResolvedValue({ rows: [] });
 });
@@ -286,6 +292,130 @@ describe("AI secret isolation", () => {
       body: JSON.stringify({ brand: "Cartier", model: "Santos" }),
     });
     expect(response.status).toBe(401);
+  });
+
+  it("analyzes private business aggregates without sending buyer, serial, or expense descriptions to AI", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "isolated-dummy-ai-key");
+    fixture.settings.ai_model = "gemini-4-neon";
+    fixture.inventory = [{
+      id: 7,
+      brand: "Cartier",
+      model: "Santos",
+      referenceNumber: "WSSA0023",
+      serialNumber: "PRIVATE-SERIAL",
+      soldTo: "PRIVATE-BUYER",
+      status: "sold",
+      archivedAt: null,
+      soldDate: new Date(),
+      dateSold: null,
+      salePrice: 600_000,
+      soldPrice: null,
+      purchasePrice: 500_000,
+      importFee: 0,
+      serviceFee: 0,
+      polishFee: 0,
+      watchRegister: false,
+      watchRegisterFeeSnapshot: 600,
+      platformFees: 0,
+      shippingFee: 0,
+      insuranceFee: 0,
+      soldPlatform: "Direct Sale",
+    }];
+    fixture.expenses = [{
+      inventoryId: null,
+      description: "PRIVATE-EXPENSE-DESCRIPTION",
+      amount: 12_000,
+      date: new Date(),
+      category: "rent_storage",
+    }];
+    const app = express();
+    app.use(express.json());
+    await registerRoutes(createServer(app), app);
+    const url = await serve(app);
+    const request = globalThis.fetch;
+    const login = await request(`${url}/api/login`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ username: "test-account", password: "correct-test-password" }),
+    });
+    const cookie = login.headers.get("set-cookie")!.split(";")[0];
+
+    const summaryResponse = await request(`${url}/api/road-to-goal`, {
+      headers: { Cookie: cookie },
+    });
+    expect(summaryResponse.status).toBe(200);
+    const summary = await summaryResponse.json();
+    expect(summary.totals.salesCount).toBe(1);
+    expect(summary.totals.businessExpensesCents).toBe(12_000);
+    expect(JSON.stringify(summary)).not.toMatch(/PRIVATE-SERIAL|PRIVATE-BUYER|PRIVATE-EXPENSE-DESCRIPTION/);
+
+    const providerReport = {
+      overview: "Recorded profit is below the configured goal.",
+      wins: [{
+        title: "Positive sale margin",
+        explanation: "The recorded sale produced profit before general business expenses.",
+        evidenceKeys: ["sales_volume"],
+        confidence: "high",
+      }],
+      risks: [],
+      recommendations: [],
+    };
+    const providerFetch = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(JSON.stringify({
+      candidates: [{ content: { parts: [{ text: JSON.stringify(providerReport) }] } }],
+    }), { status: 200, headers: { "Content-Type": "application/json" } }));
+    const analysisResponse = await request(`${url}/api/road-to-goal/analyze`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: cookie },
+      body: JSON.stringify({}),
+    });
+
+    expect(analysisResponse.status).toBe(200);
+    expect(await analysisResponse.json()).toEqual(providerReport);
+    const [providerUrl, options] = providerFetch.mock.calls[0];
+    expect(String(providerUrl)).toContain("/models/gemini-4-neon:generateContent");
+    expect(options?.headers).toMatchObject({ "x-goog-api-key": "isolated-dummy-ai-key" });
+    const prompt = JSON.parse(String(options?.body)).contents[0].parts[0].text;
+    expect(prompt).toContain("AGGREGATED DATA");
+    expect(prompt).not.toMatch(/PRIVATE-SERIAL|PRIVATE-BUYER|PRIVATE-EXPENSE-DESCRIPTION/);
+  });
+
+  it("keeps Road to Goal figures available when AI is not configured", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "");
+    const app = express();
+    app.use(express.json());
+    await registerRoutes(createServer(app), app);
+    const url = await serve(app);
+    const login = await fetch(`${url}/api/login`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ username: "test-account", password: "correct-test-password" }),
+    });
+    const cookie = login.headers.get("set-cookie")!.split(";")[0];
+
+    expect((await fetch(`${url}/api/road-to-goal`, { headers: { Cookie: cookie } })).status).toBe(200);
+    const analysisResponse = await fetch(`${url}/api/road-to-goal/analyze`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: cookie },
+      body: JSON.stringify({}),
+    });
+    expect(analysisResponse.status).toBe(503);
+    expect(await analysisResponse.json()).toEqual({
+      message: "AI analysis is not configured. Add GEMINI_API_KEY on the server.",
+    });
+  });
+
+  it("protects Road to Goal financial summaries and analysis behind authentication", async () => {
+    const app = express();
+    app.use(express.json());
+    await registerRoutes(createServer(app), app);
+    const url = await serve(app);
+
+    expect((await fetch(`${url}/api/road-to-goal`)).status).toBe(401);
+    expect((await fetch(`${url}/api/road-to-goal/analyze`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({}),
+    })).status).toBe(401);
   });
 });
 

@@ -22,6 +22,7 @@ export interface AppSettings {
   vat_rate: number;
   default_margin_rate: number;
   monthly_profit_goal: number;
+  rolling_12_month_profit_goal: number;
   aging_threshold_days: number;
   chrono24_listing_default_alert_days: number;
   default_warranty_months: number;
@@ -53,6 +54,7 @@ const DEFAULTS: AppSettings = {
   vat_rate: 21,
   default_margin_rate: 12.5,
   monthly_profit_goal: 200000,
+  rolling_12_month_profit_goal: 10000000,
   aging_threshold_days: 60,
   chrono24_listing_default_alert_days: DEFAULT_CHRONO24_LISTING_ALERT_DAYS,
   default_warranty_months: DEFAULT_WARRANTY_MONTHS,
@@ -209,6 +211,11 @@ export function useUpdateSetting() {
     mutationFn: async ({ key, value }: { key: string; value: unknown }) => {
       return apiJson("PUT", `/api/settings/${encodeURIComponent(key)}`, { value });
     },
-    onSuccess: () => refreshData(queryClient, "settings"),
+    onSuccess: async (_data, { key }) => {
+      await refreshData(queryClient, "settings");
+      if (key === "rolling_12_month_profit_goal") {
+        await queryClient.invalidateQueries({ queryKey: ["/api/road-to-goal"] });
+      }
+    },
   });
 }

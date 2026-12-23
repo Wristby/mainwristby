@@ -34,6 +34,12 @@ import {
   DEFAULT_CHRONO24_LISTING_ALERT_DAYS,
   chrono24ListingAlertDaysSchema,
 } from "@shared/chrono24-listings";
+import {
+  buildRoadToGoalSummary,
+  DEFAULT_ROLLING_PROFIT_GOAL_CENTS,
+  roadToGoalAnalysisSchema,
+  rollingProfitGoalCentsSchema,
+} from "@shared/road-to-goal";
 import type { InsertChrono24Listing } from "@shared/schema";
 import {
   Chrono24ListingUrlError,
@@ -928,8 +934,114 @@ export async function registerRoutes(
       }
       settingValue = parsed.data;
     }
+    if (key === "rolling_12_month_profit_goal") {
+      const parsed = rollingProfitGoalCentsSchema.safeParse(value);
+      if (!parsed.success) {
+        return res.status(400).json({ message: "The rolling profit goal must be between €1 and €10,000,000,000." });
+      }
+      settingValue = parsed.data;
+    }
     const result = await storage.upsertSetting(key, settingValue);
     res.json(result);
+  });
+
+  const loadRoadToGoalSummary = async () => {
+    const [inventoryData, expenseData, goalSetting, vatRateSetting, registerFeeSetting] = await Promise.all([
+      storage.getInventoryItems(undefined, false),
+      storage.getExpenses(),
+      storage.getSetting("rolling_12_month_profit_goal"),
+      storage.getSetting("vat_rate"),
+      storage.getSetting("watch_register_fee"),
+    ]);
+    const goalCents = Number.isSafeInteger(goalSetting) && goalSetting >= 0
+      ? goalSetting
+      : DEFAULT_ROLLING_PROFIT_GOAL_CENTS;
+    const vatRatePercent = typeof vatRateSetting === "number" && Number.isFinite(vatRateSetting)
+      ? Math.min(100, Math.max(0, vatRateSetting))
+      : 21;
+    const defaultWatchRegisterFeeCents = typeof registerFeeSetting === "number"
+      && Number.isSafeInteger(registerFeeSetting)
+      && registerFeeSetting >= 0
+      ? registerFeeSetting
+      : 600;
+
+    return buildRoadToGoalSummary({
+      inventory: inventoryData,
+      expenses: expenseData,
+      goalCents,
+      vatRatePercent,
+      defaultWatchRegisterFeeCents,
+    });
+  };
+
+  app.get(api.roadToGoal.summary.path, isAuthenticated, async (_req, res) => {
+    try {
+      return res.json(await loadRoadToGoalSummary());
+    } catch {
+      return res.status(500).json({ message: "Could not load the Road to Goal figures." });
+    }
+  });
+
+  app.post(api.roadToGoal.analyze.path, isAuthenticated, async (_req, res) => {
+    const apiKey = process.env.GEMINI_API_KEY;
+    if (!apiKey) {
+      return res.status(503).json({ message: "AI analysis is not configured. Add GEMINI_API_KEY on the server." });
+    }
+
+    try {
+      const summary = await loadRoadToGoalSummary();
+      const evidenceKeys = [
+        "rolling_profit",
+        "rolling_goal",
+        "goal_gap",
+        "monthly_pace",
+        "monthly_trend",
+        "sales_volume",
+        "average_profit_per_sale",
+        "active_inventory_capital",
+        "sales_needed",
+        "stock_budget_scenario",
+        "brand_performance",
+        "sales_platform_performance",
+        "expense_categories",
+        "vat_estimate",
+        "data_quality",
+      ];
+      const prompt = `You are a careful business analyst for a private watch-dealing business. Return one JSON object matching this shape:
+{"overview":"short balanced summary","wins":[{"title":"...","explanation":"...","evidenceKeys":["rolling_profit"],"confidence":"high"}],"risks":[{"title":"...","explanation":"...","evidenceKeys":["monthly_trend"],"confidence":"medium"}],"recommendations":[{"title":"...","explanation":"specific review-only action","evidenceKeys":["sales_volume"],"confidence":"low"}]}
+
+Use no more than 3 items in each list. Each claim must be supported by one or more evidence keys from this list: ${evidenceKeys.join(", ")}. Do not invent values, causes, market facts, forecasts, or certainty. Distinguish recorded facts from estimates and say when a small sample limits confidence. The profit goal is measured after recorded business expenses and before the separate VAT estimate. VAT is only an estimate, not tax advice. Current active inventory purchase cost is recorded capital tied up, not available cash. The illustrative stock budget is a scenario, not a cash shortfall; available cash and obligations are not tracked. If sales data is missing or there are no profitable sales, say so and avoid claiming how much additional capital is required. Recommendations are suggestions only; never imply that records were changed. The input contains aggregates only. Do not request or infer buyer identities, contact details, or serial numbers.
+
+AGGREGATED DATA: ${JSON.stringify(summary)}`;
+      const model = await storage.getSetting("ai_model") || DEFAULT_GEMINI_MODEL;
+      const rawText = await generateGeminiText(apiKey, model, prompt);
+      const cleaned = rawText.replace(/```(?:json)?/gi, "").replace(/```/g, "").trim();
+      let decoded: unknown;
+      try {
+        decoded = JSON.parse(cleaned);
+      } catch {
+        return res.status(502).json({ message: "The AI returned an unreadable analysis. Please try again." });
+      }
+      const parsed = roadToGoalAnalysisSchema.safeParse(decoded);
+      if (!parsed.success) {
+        return res.status(502).json({ message: "The AI returned an incomplete analysis. Please try again." });
+      }
+      const allowedEvidence = new Set(evidenceKeys);
+      const cleanItems = (items: typeof parsed.data.wins) => items
+        .map((item) => ({
+          ...item,
+          evidenceKeys: Array.from(new Set(item.evidenceKeys.filter((key) => allowedEvidence.has(key)))).slice(0, 4),
+        }))
+        .filter((item) => item.evidenceKeys.length > 0);
+      return res.json({
+        ...parsed.data,
+        wins: cleanItems(parsed.data.wins),
+        risks: cleanItems(parsed.data.risks),
+        recommendations: cleanItems(parsed.data.recommendations),
+      });
+    } catch {
+      return res.status(502).json({ message: "Could not generate the Road to Goal analysis. Please try again." });
+    }
   });
 
   app.get("/api/dealers-notebook/:monthKey", isAuthenticated, async (req, res) => {
@@ -1616,6 +1728,7 @@ const DEFAULT_SETTINGS: Record<string, any> = {
   vat_rate: 21,
   default_margin_rate: 12.5,
   monthly_profit_goal: 200000,
+  rolling_12_month_profit_goal: DEFAULT_ROLLING_PROFIT_GOAL_CENTS,
   aging_threshold_days: 60,
   chrono24_listing_default_alert_days: DEFAULT_CHRONO24_LISTING_ALERT_DAYS,
   default_warranty_months: DEFAULT_WARRANTY_MONTHS,
