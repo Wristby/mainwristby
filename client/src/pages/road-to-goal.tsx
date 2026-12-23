@@ -54,6 +54,11 @@ const MONEY_PRECISE = new Intl.NumberFormat("de-DE", {
   maximumFractionDigits: 2,
 });
 
+const SALES_PER_MONTH = new Intl.NumberFormat("de-DE", {
+  minimumFractionDigits: 1,
+  maximumFractionDigits: 1,
+});
+
 const EVIDENCE_LABELS: Record<string, string> = {
   rolling_profit: "12-month profit",
   rolling_goal: "rolling goal",
@@ -84,6 +89,10 @@ function signedMoney(cents: number) {
 
 function percent(value: number) {
   return `${value.toLocaleString("de-DE", { maximumFractionDigits: 1 })}%`;
+}
+
+function salesPerMonth(value: number | null) {
+  return value == null ? "Not available" : `${SALES_PER_MONTH.format(value)} / month`;
 }
 
 function StatCard({
@@ -168,28 +177,69 @@ function GoalProgressCard({ summary }: { summary: RoadToGoalSummary }) {
   const progress = summary.goalCents > 0 ? (actual / summary.goalCents) * 100 : 0;
   const progressWidth = Math.max(0, Math.min(100, progress));
   const gap = summary.goalCents - actual;
+  const { capital } = summary;
+  const additionalSalesDetail = capital.additionalSalesPerMonthAtCurrentProfit == null
+    ? "A positive average profit per sale is needed to estimate this."
+    : capital.additionalSalesPerMonthAtCurrentProfit > 0
+      ? `Need ${SALES_PER_MONTH.format(capital.additionalSalesPerMonthAtCurrentProfit)} more each month.`
+      : "Current volume meets the required sales pace.";
 
   return (
     <Card className="road-to-goal-hero overflow-hidden border-emerald-900/10 text-white shadow-md">
       <CardContent className="p-6 sm:p-7">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <div className="flex items-center gap-2 text-emerald-100">
-              <Target className="h-4 w-4" aria-hidden="true" />
-              <p className="text-xs font-semibold uppercase tracking-[0.16em]">Rolling 12-month goal</p>
+        <div>
+          <div className="flex items-center gap-2 text-emerald-100">
+            <Target className="h-4 w-4" aria-hidden="true" />
+            <p className="text-xs font-semibold uppercase tracking-[0.16em]">Rolling 12-month goal</p>
+          </div>
+          <h2 className="mt-3 text-3xl font-bold tracking-tight sm:text-4xl" data-testid="road-to-goal-title">
+            Road to {money(summary.goalCents)}
+          </h2>
+          <p className="mt-2 max-w-2xl text-sm leading-6 text-emerald-100">
+            Your goal is measured after recorded business expenses and before the separate VAT estimate.
+          </p>
+        </div>
+
+        <div className="mt-5 grid gap-3 md:grid-cols-[minmax(160px,0.7fr)_minmax(0,2fr)]">
+          <div className="flex flex-col justify-center rounded-xl border border-white/20 bg-white/10 px-4 py-4">
+            <p className="text-xs font-semibold text-emerald-100">Monthly pace</p>
+            <p className="mt-1 text-2xl font-bold tabular-nums">{money(summary.monthlyPaceCents, true)}</p>
+            <p className="mt-1 text-xs text-emerald-100">Goal divided by 12</p>
+          </div>
+
+          <section
+            className="rounded-xl border border-white/20 bg-black/10 p-4 sm:p-5"
+            aria-labelledby="road-to-goal-sales-pace"
+          >
+            <h3 id="road-to-goal-sales-pace" className="text-xs font-semibold uppercase tracking-[0.12em] text-emerald-100">
+              Pace to goal
+            </h3>
+            <div className="mt-3 grid gap-2 lg:grid-cols-3">
+              <div className="min-w-0 rounded-lg border border-white/15 bg-white/10 p-3">
+                <p className="text-xs font-medium leading-5 text-emerald-100">Average profit per sale</p>
+                <p className="mt-2 text-lg font-bold leading-tight tabular-nums text-white">
+                  {capital.averageProfitPerSaleAfterExpensesCents == null
+                    ? "Not available"
+                    : money(capital.averageProfitPerSaleAfterExpensesCents, true)}
+                </p>
+                <p className="mt-1 text-xs leading-5 text-emerald-50">After recorded expenses</p>
+              </div>
+              <div className="min-w-0 rounded-lg border border-white/15 bg-white/10 p-3">
+                <p className="text-xs font-medium leading-5 text-emerald-100">Sales needed per month</p>
+                <p className="mt-2 text-lg font-bold leading-tight tabular-nums text-white">
+                  {salesPerMonth(capital.salesNeededPerMonthAtCurrentProfit)}
+                </p>
+                <p className="mt-1 text-xs leading-5 text-emerald-50">At the average profit per sale</p>
+              </div>
+              <div className="min-w-0 rounded-lg border border-white/15 bg-white/10 p-3">
+                <p className="text-xs font-medium leading-5 text-emerald-100">Current sales per month</p>
+                <p className="mt-2 text-lg font-bold leading-tight tabular-nums text-white">
+                  {salesPerMonth(capital.currentSalesPerMonth)}
+                </p>
+                <p className="mt-1 text-xs leading-5 text-emerald-50">{additionalSalesDetail}</p>
+              </div>
             </div>
-            <h2 className="mt-3 text-3xl font-bold tracking-tight sm:text-4xl" data-testid="road-to-goal-title">
-              Road to {money(summary.goalCents)}
-            </h2>
-            <p className="mt-2 max-w-2xl text-sm leading-6 text-emerald-100">
-              Your goal is measured after recorded business expenses and before the separate VAT estimate.
-            </p>
-          </div>
-          <div className="rounded-xl border border-white/15 bg-white/10 px-4 py-3 text-right">
-            <p className="text-xs font-medium text-emerald-100">Monthly pace</p>
-            <p className="mt-1 text-xl font-bold">{money(summary.monthlyPaceCents, true)}</p>
-            <p className="text-[11px] text-emerald-100">goal ÷ 12</p>
-          </div>
+          </section>
         </div>
 
         <div className="mt-7 grid gap-5 sm:grid-cols-[1fr_auto] sm:items-end">
@@ -215,7 +265,7 @@ function GoalProgressCard({ summary }: { summary: RoadToGoalSummary }) {
           <div className="sm:min-w-40 sm:text-right">
             <p className="text-xs font-medium text-emerald-100">{gap >= 0 ? "Still to goal" : "Above goal"}</p>
             <p className="mt-1 text-xl font-bold tabular-nums">{money(Math.abs(gap), true)}</p>
-          </div>
+        </div>
         </div>
       </CardContent>
     </Card>
