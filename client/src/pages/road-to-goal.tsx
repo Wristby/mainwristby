@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "wouter";
 import {
   AlertTriangle,
@@ -28,7 +28,11 @@ import {
 } from "recharts";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { useAnalyzeRoadToGoal, useRoadToGoalSummary } from "@/hooks/use-road-to-goal";
+import { useUpdateSetting } from "@/hooks/use-settings";
+import { useToast } from "@/hooks/use-toast";
 import type { RoadToGoalAnalysis, RoadToGoalSummary } from "@shared/road-to-goal";
 
 const MONEY = new Intl.NumberFormat("de-DE", {
@@ -61,6 +65,7 @@ const EVIDENCE_LABELS: Record<string, string> = {
   expense_categories: "expense categories",
   vat_estimate: "VAT estimate",
   data_quality: "data completeness",
+  cash_planning_estimate: "cash planning estimate",
 };
 
 function money(cents: number, precise = false) {
@@ -325,8 +330,41 @@ function ProfitChart({ summary }: { summary: RoadToGoalSummary }) {
 
 function CapitalCard({ summary }: { summary: RoadToGoalSummary }) {
   const { capital, totals } = summary;
+  const updateSetting = useUpdateSetting();
+  const { toast } = useToast();
+  const [availableCashInput, setAvailableCashInput] = useState(
+    (summary.cashPlanning.availableBusinessCashCents / 100).toFixed(2),
+  );
+  const [obligationsInput, setObligationsInput] = useState(
+    (summary.cashPlanning.knownNearTermObligationsCents / 100).toFixed(2),
+  );
+  useEffect(() => {
+    setAvailableCashInput((summary.cashPlanning.availableBusinessCashCents / 100).toFixed(2));
+    setObligationsInput((summary.cashPlanning.knownNearTermObligationsCents / 100).toFixed(2));
+  }, [
+    summary.cashPlanning.availableBusinessCashCents,
+    summary.cashPlanning.knownNearTermObligationsCents,
+  ]);
   const positiveAverage = capital.averageProfitPerSaleAfterExpensesCents != null
     && capital.averageProfitPerSaleAfterExpensesCents > 0;
+  const saveCashPlanningAmount = (
+    key: "road_to_goal_available_business_cash_cents" | "road_to_goal_known_near_term_obligations_cents",
+    rawValue: string,
+  ) => {
+    const amount = Number(rawValue);
+    if (!Number.isFinite(amount) || amount < 0 || amount > 10_000_000_000) {
+      toast({
+        title: "Check the amount",
+        description: "Enter an amount from €0 to €10,000,000,000.",
+        variant: "destructive",
+      });
+      return;
+    }
+    updateSetting.mutate({ key, value: Math.round(amount * 100) }, {
+      onSuccess: () => toast({ title: "Saved", description: "Cash planning figure updated." }),
+      onError: (error) => toast({ title: "Could not save", description: error.message, variant: "destructive" }),
+    });
+  };
 
   return (
     <Card className="border-slate-200 shadow-sm">
@@ -379,10 +417,104 @@ function CapitalCard({ summary }: { summary: RoadToGoalSummary }) {
             </p>
           </div>
         </dl>
+        <div className="mt-5 rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h3 className="text-sm font-bold text-slate-900">Cash planning inputs</h3>
+              <p className="mt-1 text-xs leading-5 text-slate-500">
+                User-entered amounts. Update them when your available cash or near-term commitments change.
+              </p>
+            </div>
+            <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide text-slate-600">
+              Your figures
+            </span>
+          </div>
+          <div className="mt-4 grid gap-4 sm:grid-cols-2">
+            <form
+              className="space-y-2"
+              onSubmit={(event) => {
+                event.preventDefault();
+                saveCashPlanningAmount("road_to_goal_available_business_cash_cents", availableCashInput);
+              }}
+            >
+              <Label htmlFor="road-to-goal-available-cash">Available business cash (€)</Label>
+              <div className="flex gap-2">
+                <Input
+                  id="road-to-goal-available-cash"
+                  data-testid="input-road-to-goal-available-cash"
+                  type="number"
+                  inputMode="decimal"
+                  min="0"
+                  max="10000000000"
+                  step="0.01"
+                  required
+                  value={availableCashInput}
+                  onChange={(event) => setAvailableCashInput(event.target.value)}
+                  className="min-w-0"
+                />
+                <Button type="submit" variant="outline" disabled={updateSetting.isPending}>
+                  Save
+                </Button>
+              </div>
+            </form>
+            <form
+              className="space-y-2"
+              onSubmit={(event) => {
+                event.preventDefault();
+                saveCashPlanningAmount("road_to_goal_known_near_term_obligations_cents", obligationsInput);
+              }}
+            >
+              <Label htmlFor="road-to-goal-obligations">Known near-term obligations (€)</Label>
+              <div className="flex gap-2">
+                <Input
+                  id="road-to-goal-obligations"
+                  data-testid="input-road-to-goal-obligations"
+                  type="number"
+                  inputMode="decimal"
+                  min="0"
+                  max="10000000000"
+                  step="0.01"
+                  required
+                  value={obligationsInput}
+                  onChange={(event) => setObligationsInput(event.target.value)}
+                  className="min-w-0"
+                />
+                <Button type="submit" variant="outline" disabled={updateSetting.isPending}>
+                  Save
+                </Button>
+              </div>
+            </form>
+          </div>
+        </div>
+        <div className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50/70 p-4" data-testid="road-to-goal-funding-estimate">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-wide text-emerald-900">Estimated funding gap</p>
+              <p className="mt-1 text-2xl font-bold tabular-nums text-emerald-950">
+                {summary.cashPlanning.estimatedFundingGapCents == null
+                  ? "Not available"
+                  : money(summary.cashPlanning.estimatedFundingGapCents, true)}
+              </p>
+            </div>
+            <span className="rounded-full bg-white/80 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide text-emerald-800">
+              Calculated estimate
+            </span>
+          </div>
+          <p className="mt-2 text-xs leading-5 text-emerald-950">
+            {summary.cashPlanning.estimatedFundingGapCents == null
+              ? "A gap estimate needs a one-month stock-budget scenario from recorded sales and purchase prices."
+              : summary.cashPlanning.estimatedFundingGapCents === 0
+                ? "Entered cash covers this one-month stock-budget scenario and the entered obligations."
+                : "Estimate = one-month stock budget + entered obligations − entered available cash, with a minimum of €0."}
+          </p>
+          <p className="mt-2 text-xs leading-5 text-emerald-900">
+            Planning estimate only—not a verified bank balance, cash-flow forecast, or financial advice.
+          </p>
+        </div>
         <div className="mt-4 flex gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-950">
           <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
           <p>
-            The app does not track available cash or all outstanding obligations, so it cannot determine an actual capital shortfall. Use this as a stock-planning scenario only.
+            The monthly stock budget is illustrative and assumes the recent sales pace continues. Entered obligations may not include every upcoming cost.
           </p>
         </div>
       </CardContent>

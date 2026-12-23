@@ -23,6 +23,8 @@ export interface AppSettings {
   default_margin_rate: number;
   monthly_profit_goal: number;
   rolling_12_month_profit_goal: number;
+  road_to_goal_available_business_cash_cents: number;
+  road_to_goal_known_near_term_obligations_cents: number;
   aging_threshold_days: number;
   chrono24_listing_default_alert_days: number;
   default_warranty_months: number;
@@ -55,6 +57,8 @@ const DEFAULTS: AppSettings = {
   default_margin_rate: 12.5,
   monthly_profit_goal: 200000,
   rolling_12_month_profit_goal: 10000000,
+  road_to_goal_available_business_cash_cents: 0,
+  road_to_goal_known_near_term_obligations_cents: 0,
   aging_threshold_days: 60,
   chrono24_listing_default_alert_days: DEFAULT_CHRONO24_LISTING_ALERT_DAYS,
   default_warranty_months: DEFAULT_WARRANTY_MONTHS,
@@ -213,7 +217,11 @@ export function useUpdateSetting() {
     },
     onSuccess: async (_data, { key }) => {
       await refreshData(queryClient, "settings");
-      if (key === "rolling_12_month_profit_goal") {
+      if (
+        key === "rolling_12_month_profit_goal"
+        || key === "road_to_goal_available_business_cash_cents"
+        || key === "road_to_goal_known_near_term_obligations_cents"
+      ) {
         await queryClient.invalidateQueries({ queryKey: ["/api/road-to-goal"] });
       }
     },

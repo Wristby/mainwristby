@@ -36,6 +36,7 @@ import {
 } from "@shared/chrono24-listings";
 import {
   buildRoadToGoalSummary,
+  cashPlanningAmountCentsSchema,
   DEFAULT_ROLLING_PROFIT_GOAL_CENTS,
   roadToGoalAnalysisSchema,
   rollingProfitGoalCentsSchema,
@@ -941,17 +942,34 @@ export async function registerRoutes(
       }
       settingValue = parsed.data;
     }
+    if (key === "road_to_goal_available_business_cash_cents" || key === "road_to_goal_known_near_term_obligations_cents") {
+      const parsed = cashPlanningAmountCentsSchema.safeParse(value);
+      if (!parsed.success) {
+        return res.status(400).json({ message: "Cash and obligation amounts must be whole cents between €0 and €10,000,000,000." });
+      }
+      settingValue = parsed.data;
+    }
     const result = await storage.upsertSetting(key, settingValue);
     res.json(result);
   });
 
   const loadRoadToGoalSummary = async () => {
-    const [inventoryData, expenseData, goalSetting, vatRateSetting, registerFeeSetting] = await Promise.all([
+    const [
+      inventoryData,
+      expenseData,
+      goalSetting,
+      vatRateSetting,
+      registerFeeSetting,
+      availableBusinessCashSetting,
+      nearTermObligationsSetting,
+    ] = await Promise.all([
       storage.getInventoryItems(undefined, false),
       storage.getExpenses(),
       storage.getSetting("rolling_12_month_profit_goal"),
       storage.getSetting("vat_rate"),
       storage.getSetting("watch_register_fee"),
+      storage.getSetting("road_to_goal_available_business_cash_cents"),
+      storage.getSetting("road_to_goal_known_near_term_obligations_cents"),
     ]);
     const goalCents = Number.isSafeInteger(goalSetting) && goalSetting >= 0
       ? goalSetting
@@ -971,6 +989,8 @@ export async function registerRoutes(
       goalCents,
       vatRatePercent,
       defaultWatchRegisterFeeCents,
+      availableBusinessCashCents: cashPlanningAmountCentsSchema.parse(availableBusinessCashSetting ?? 0),
+      knownNearTermObligationsCents: cashPlanningAmountCentsSchema.parse(nearTermObligationsSetting ?? 0),
     });
   };
 
@@ -1006,11 +1026,12 @@ export async function registerRoutes(
         "expense_categories",
         "vat_estimate",
         "data_quality",
+        "cash_planning_estimate",
       ];
       const prompt = `You are a careful business analyst for a private watch-dealing business. Return one JSON object matching this shape:
 {"overview":"short balanced summary","wins":[{"title":"...","explanation":"...","evidenceKeys":["rolling_profit"],"confidence":"high"}],"risks":[{"title":"...","explanation":"...","evidenceKeys":["monthly_trend"],"confidence":"medium"}],"recommendations":[{"title":"...","explanation":"specific review-only action","evidenceKeys":["sales_volume"],"confidence":"low"}]}
 
-Use no more than 3 items in each list. Each claim must be supported by one or more evidence keys from this list: ${evidenceKeys.join(", ")}. Do not invent values, causes, market facts, forecasts, or certainty. Distinguish recorded facts from estimates and say when a small sample limits confidence. The profit goal is measured after recorded business expenses and before the separate VAT estimate. VAT is only an estimate, not tax advice. Current active inventory purchase cost is recorded capital tied up, not available cash. The illustrative stock budget is a scenario, not a cash shortfall; available cash and obligations are not tracked. If sales data is missing or there are no profitable sales, say so and avoid claiming how much additional capital is required. Recommendations are suggestions only; never imply that records were changed. The input contains aggregates only. Do not request or infer buyer identities, contact details, or serial numbers.
+Use no more than 3 items in each list. Each claim must be supported by one or more evidence keys from this list: ${evidenceKeys.join(", ")}. Do not invent values, causes, market facts, forecasts, or certainty. Distinguish recorded facts from estimates and say when a small sample limits confidence. The profit goal is measured after recorded business expenses and before the separate VAT estimate. VAT is only an estimate, not tax advice. Current active inventory purchase cost is recorded capital tied up, not available cash. Cash and obligation figures are user-entered and unverified. The funding gap combines those entries with the illustrative monthly stock-budget scenario; it is only an estimate, not an actual bank balance or financial advice. If sales data is missing or there are no profitable sales, say so and avoid claiming how much additional capital is required. Recommendations are suggestions only; never imply that records were changed. The input contains aggregates only. Do not request or infer buyer identities, contact details, or serial numbers.
 
 AGGREGATED DATA: ${JSON.stringify(summary)}`;
       const model = await storage.getSetting("ai_model") || DEFAULT_GEMINI_MODEL;

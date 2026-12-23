@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   buildRoadToGoalSummary,
+  estimateRoadToGoalFundingGapCents,
   rollingProfitGoalCentsSchema,
   type RoadToGoalExpense,
   type RoadToGoalWatch,
@@ -12,6 +13,40 @@ describe("rolling profit goal setting", () => {
     expect(rollingProfitGoalCentsSchema.safeParse(0).success).toBe(false);
     expect(rollingProfitGoalCentsSchema.safeParse(1.5).success).toBe(false);
     expect(rollingProfitGoalCentsSchema.safeParse(1_000_000_000_001).success).toBe(false);
+  });
+});
+
+describe("estimateRoadToGoalFundingGapCents", () => {
+  it("estimates the full budget and obligations when available cash is zero", () => {
+    expect(estimateRoadToGoalFundingGapCents({
+      inventoryBudgetCents: 250_000,
+      availableBusinessCashCents: 0,
+      knownNearTermObligationsCents: 40_000,
+    })).toBe(290_000);
+  });
+
+  it("returns zero when available cash covers the scenario and obligations", () => {
+    expect(estimateRoadToGoalFundingGapCents({
+      inventoryBudgetCents: 250_000,
+      availableBusinessCashCents: 300_000,
+      knownNearTermObligationsCents: 40_000,
+    })).toBe(0);
+  });
+
+  it("includes obligations that exceed available cash in the funding gap", () => {
+    expect(estimateRoadToGoalFundingGapCents({
+      inventoryBudgetCents: 250_000,
+      availableBusinessCashCents: 20_000,
+      knownNearTermObligationsCents: 80_000,
+    })).toBe(310_000);
+  });
+
+  it("does not estimate a gap when there is no stock-budget scenario", () => {
+    expect(estimateRoadToGoalFundingGapCents({
+      inventoryBudgetCents: null,
+      availableBusinessCashCents: 20_000,
+      knownNearTermObligationsCents: 80_000,
+    })).toBeNull();
   });
 });
 

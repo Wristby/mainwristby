@@ -7,6 +7,23 @@ import { calculateWatchFinancials } from "./watch-financials";
 export const ROAD_TO_GOAL_TIME_ZONE = "Europe/Amsterdam";
 export const DEFAULT_ROLLING_PROFIT_GOAL_CENTS = 10_000_000;
 export const rollingProfitGoalCentsSchema = z.number().finite().int().min(100).max(1_000_000_000_000);
+export const cashPlanningAmountCentsSchema = z.number().safe().int().min(0).max(1_000_000_000_000);
+
+export function estimateRoadToGoalFundingGapCents({
+  inventoryBudgetCents,
+  availableBusinessCashCents,
+  knownNearTermObligationsCents,
+}: {
+  inventoryBudgetCents: number | null;
+  availableBusinessCashCents: number;
+  knownNearTermObligationsCents: number;
+}): number | null {
+  if (inventoryBudgetCents == null) return null;
+  return Math.max(
+    0,
+    inventoryBudgetCents + knownNearTermObligationsCents - availableBusinessCashCents,
+  );
+}
 
 const roadToGoalMonthSchema = z.object({
   key: z.string(),
@@ -62,6 +79,11 @@ export const roadToGoalSummarySchema = z.object({
     additionalSalesPerMonthAtCurrentProfit: z.number().nonnegative().nullable(),
     illustrativeMonthlyStockBudgetCents: z.number().nonnegative().nullable(),
     actualCashGapAvailable: z.literal(false),
+  }),
+  cashPlanning: z.object({
+    availableBusinessCashCents: cashPlanningAmountCentsSchema,
+    knownNearTermObligationsCents: cashPlanningAmountCentsSchema,
+    estimatedFundingGapCents: z.number().safe().int().nonnegative().nullable(),
   }),
   brandPerformance: z.array(groupedPerformanceSchema).max(8),
   platformPerformance: z.array(groupedPerformanceSchema).max(8),
@@ -193,6 +215,8 @@ export function buildRoadToGoalSummary({
   goalCents,
   vatRatePercent,
   defaultWatchRegisterFeeCents,
+  availableBusinessCashCents = 0,
+  knownNearTermObligationsCents = 0,
   now = new Date(),
 }: {
   inventory: readonly RoadToGoalWatch[];
@@ -200,6 +224,8 @@ export function buildRoadToGoalSummary({
   goalCents: number;
   vatRatePercent: number;
   defaultWatchRegisterFeeCents: number;
+  availableBusinessCashCents?: number;
+  knownNearTermObligationsCents?: number;
   now?: Date;
 }): RoadToGoalSummary {
   const monthKeys = getTrailingMonthKeys(now);
@@ -320,6 +346,11 @@ export function buildRoadToGoalSummary({
     ? monthlyPaceCents / averageProfitPerSaleAfterExpensesCents
     : null;
   const currentSalesPerMonth = totals.salesCount / 12;
+  const illustrativeMonthlyStockBudgetCents = salesNeededPerMonthAtCurrentProfit == null || averagePurchasePriceCents == null
+    ? null
+    : Math.max(0, Math.round(salesNeededPerMonthAtCurrentProfit * averagePurchasePriceCents));
+  const safeAvailableBusinessCashCents = cashPlanningAmountCentsSchema.parse(availableBusinessCashCents);
+  const safeKnownNearTermObligationsCents = cashPlanningAmountCentsSchema.parse(knownNearTermObligationsCents);
 
   const toGroups = (groups: typeof brandTotals) => Array.from(groups, ([name, values]) => ({ name, ...values }))
     .sort((a, b) => b.profitBeforeVatCents - a.profitBeforeVatCents || b.salesCount - a.salesCount)
@@ -345,10 +376,17 @@ export function buildRoadToGoalSummary({
       additionalSalesPerMonthAtCurrentProfit: salesNeededPerMonthAtCurrentProfit == null
         ? null
         : Math.max(0, salesNeededPerMonthAtCurrentProfit - currentSalesPerMonth),
-      illustrativeMonthlyStockBudgetCents: salesNeededPerMonthAtCurrentProfit == null || averagePurchasePriceCents == null
-        ? null
-        : Math.max(0, Math.round(salesNeededPerMonthAtCurrentProfit * averagePurchasePriceCents)),
+      illustrativeMonthlyStockBudgetCents,
       actualCashGapAvailable: false,
+    },
+    cashPlanning: {
+      availableBusinessCashCents: safeAvailableBusinessCashCents,
+      knownNearTermObligationsCents: safeKnownNearTermObligationsCents,
+      estimatedFundingGapCents: estimateRoadToGoalFundingGapCents({
+        inventoryBudgetCents: illustrativeMonthlyStockBudgetCents,
+        availableBusinessCashCents: safeAvailableBusinessCashCents,
+        knownNearTermObligationsCents: safeKnownNearTermObligationsCents,
+      }),
     },
     brandPerformance: toGroups(brandTotals),
     platformPerformance: toGroups(platformTotals),
